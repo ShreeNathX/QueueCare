@@ -48,7 +48,7 @@ The staff dashboard requires `STAFF_API_TOKEN` from `backend/.env`. Keep this va
 
 ## Deployment
 
-`render.yaml` defines a single Render web service, managed PostgreSQL, and managed Redis in Singapore. It uses paid plans for persistent data and always-on service. I have not created the Render resources yet because that starts a monthly bill. See [deployment notes](docs/DEPLOYMENT.md) for the estimate and required next step.
+`render.yaml` defines a free Render preview with a web service, PostgreSQL, and Redis-compatible Key Value in Singapore. Free services can sleep, and the database expires after 30 days. Use synthetic demo data only. See [deployment notes](docs/DEPLOYMENT.md) before creating the services.
 
 ## Project notes
 
@@ -56,4 +56,4 @@ The staff dashboard requires `STAFF_API_TOKEN` from `backend/.env`. Keep this va
 - [Change notes](docs/CHANGE_NOTES.md)
 - [Deployment notes](docs/DEPLOYMENT.md)
 
-QueueCare stores a display name, service, status, and timestamps. Do not enter medical details. The current project is a portfolio pilot, not a certified clinical system.
+QueueCare stores a display name, service, status, and timestamps. Do not enter medical details or real patient information. The free Render preview is for portfolio and evaluation use, not clinic operations.

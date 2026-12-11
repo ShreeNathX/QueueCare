@@ -1,36 +1,36 @@
-# Render deployment notes
+# Free Render preview deployment
 
-## Configuration prepared
+## What is configured
 
-`render.yaml` describes one web service that serves the React staff website and FastAPI API, plus managed PostgreSQL and Redis in Render's Singapore region. It reads the Render-managed database and cache URLs from the services and generates the staff token.
+`render.yaml` defines the QueueCare website and API, Render PostgreSQL, and Render Key Value in Singapore. All three services use the free plan. The mobile app can point to this API with `EXPO_PUBLIC_API_URL=<render-origin>/api`.
 
-The Render Blueprint lives at `QueueCare/render.yaml` because the workspace repository contains both `QueueCare/` and `QueueCareMobile/`. During Blueprint setup, select that file. Render Blueprint paths are configurable when creating the Blueprint.
+The private repository is [ShreeNathX/queuecare](https://github.com/ShreeNathX/queuecare). Its Blueprint file is `QueueCare/render.yaml`.
 
-## Estimated cost
+## Free plan limits
 
-The smallest always-on configuration in the manifest is approximately **US $23.30 per month** before additional database storage, traffic, build usage, or taxes:
+This deployment is a portfolio preview and must use synthetic records only:
 
-- Web service: about $7/month.
-- PostgreSQL compute: about $6/month.
-- Redis-compatible Key Value: about $10/month.
-- PostgreSQL storage: about $0.30/GB/month, starting with the database's included storage amount.
+- Free web services sleep after 15 minutes without requests. The first visit after sleep can take about a minute to wake up.
+- Free PostgreSQL is limited to 1 GB, has no backups, and expires 30 days after creation. After expiry, it is inaccessible unless upgraded. Render deletes it after a 14-day grace period.
+- Free Key Value is in-memory only. Restarts clear rate-limit data.
+- Free service usage and bandwidth have platform limits. Check the Render dashboard for current included amounts.
+- Free services are not suitable for clinic operations or real patient information.
 
-These are current public list prices and can change. Check the Render dashboard estimate before creating the services. The [Render pricing page](https://render.com/pricing) lists service compute and storage costs.
+Render documents the current [free service limits](https://render.com/docs/free) and [Blueprint settings](https://render.com/docs/blueprint-spec). Free PostgreSQL expiration means queue history is temporary. Export or recreate only synthetic demo data as needed.
 
-## Why the manifest uses paid plans
+## Deploy steps
 
-Render describes free instances as suitable for previews and hobby projects, not production. Free web services can spin down after inactivity. Free PostgreSQL expires after 30 days and has no backups. Free Key Value data is not persistent. See [Render's free service limitations](https://render.com/docs/free).
+1. In Render, create a Blueprint from the private GitHub repository.
+2. Set the Blueprint path to `QueueCare/render.yaml`.
+3. Review the plan for every resource and confirm each says Free before applying the Blueprint.
+4. Wait for `/health/ready` to pass on the web service.
+5. Set `EXPO_PUBLIC_API_URL` in `QueueCareMobile/.env` to the web service's HTTPS origin followed by `/api`.
+6. Start the patient app with Expo Go and use synthetic names and queue entries only.
 
-Creating the paid Blueprint starts recurring charges. I have prepared the configuration but have not created the Render resources. Deployment can continue after a monthly budget is approved.
+The generated staff token is private environment configuration. Save it safely and do not commit it.
 
-## Deployment steps after budget approval
+## Real clinic use
 
-1. Push this workspace to the private GitHub repository requested by the project owner.
-2. Connect the private repository to Render and select `QueueCare/render.yaml` as the Blueprint file.
-3. Review the service region, plan, storage, and monthly estimate in Render.
-4. Create the Blueprint services and wait for the `/health/ready` check to pass.
-5. Save the generated staff token in the owner-approved password manager and connect the staff dashboard.
-6. Set `EXPO_PUBLIC_API_URL` in `QueueCareMobile/.env` to the deployed HTTPS origin plus `/api` for Expo preview.
-7. Verify patient check-in, staff status changes, private ticket lookup, and a database restore procedure before any clinic pilot.
+The free deployment is not a production clinic system. Real clinic use needs durable backups, a database retention plan, monitoring, individual staff accounts, role checks, audit history, privacy/security review, and a measured capacity plan. Those changes may require paid hosting. Do not upgrade any service without first checking its price and setting a budget.
 
-The first mobile delivery is an Expo Go preview. App Store or Play Store publishing needs the owner's developer accounts and a separate release review.
+The current project has not been load-tested or reviewed for clinical, privacy, or security compliance.

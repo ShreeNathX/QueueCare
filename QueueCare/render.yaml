@@ -5,7 +5,7 @@ services:
     rootDir: QueueCare
     dockerfilePath: backend/Dockerfile
     dockerContext: .
-    plan: 0.5c-512mb
+    plan: free
     region: singapore
     healthCheckPath: /health/ready
     envVars:
@@ -37,15 +37,15 @@ services:
 
   - type: keyvalue
     name: queuecare-cache
-    plan: 256mb
+    plan: free
     region: singapore
     ipAllowList: []
-    persistenceMode: journal-snapshot
+    persistenceMode: off
 
 databases:
   - name: queuecare-db
     databaseName: queuecare
     user: queuecare
-    plan: 0.1c-256mb
+    plan: free
     region: singapore
     ipAllowList: []

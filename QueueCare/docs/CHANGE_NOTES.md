@@ -27,6 +27,7 @@
 
 - Simplified local startup and shutdown to one Docker Compose command each.
 - Added a Render Blueprint for the web app, PostgreSQL, and Redis-compatible Key Value service.
+- Set the Blueprint to free service plans after the project owner requested a zero-cost deployment. The free plan is documented as a temporary demo, not clinic hosting.
 - Added deployment and project planning notes with current limits and next steps.
 
 ## Current limits

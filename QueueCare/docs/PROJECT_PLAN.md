@@ -103,4 +103,4 @@ The web and mobile screens use a warm paper background, dark forest green action
 - Wait estimates are approximate and may change while a patient is waiting.
 - The patient app uses polling, not push notifications or a real-time socket.
 - The 100-user and 300 ms targets are not verified.
-- The Render deployment uses paid resources for durable data. A free database expires and has no backups, so it is not suitable for clinic records.
+- The Render Blueprint uses free resources for a temporary portfolio preview. Free web instances sleep, free Key Value loses data on restart, and free PostgreSQL expires after 30 days without backups. Do not use this deployment for clinic records.
