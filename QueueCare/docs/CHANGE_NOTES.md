@@ -1,0 +1,37 @@
+# QueueCare change notes
+
+## 2026-12-12
+
+### Project layout
+
+- Moved the website, API, Docker files, and planning documents into `QueueCare/`.
+- Added the patient app as a sibling project in `QueueCareMobile/`.
+- Added a root `.gitignore` that covers local secrets, generated files, and mobile build outputs in both folders.
+
+### Patient check-in
+
+- Added a React Native app using Expo for patients.
+- Patients can choose a service, join the clinic queue, and see their own ticket status and estimated wait.
+- The mobile app and staff website use the same API and database, so updates from either side show up in both apps.
+- Added private patient ticket tokens. The API stores a hash of each token, and the app keeps the original token in platform secure storage.
+- Added Redis-backed limits to reduce automated check-in abuse.
+
+### Staff website and API
+
+- Combined the built React website and FastAPI API into one deployable container.
+- Added database readiness checks and schema migration on app startup.
+- Added bounded queue pages, status transition checks, and clinic-local operating day handling.
+- Updated interface colors, spacing, focus outlines, and status labels. Important states use text as well as color.
+
+### Local development and deployment
+
+- Simplified local startup and shutdown to one Docker Compose command each.
+- Added a Render Blueprint for the web app, PostgreSQL, and Redis-compatible Key Value service.
+- Added deployment and project planning notes with current limits and next steps.
+
+## Current limits
+
+- The shared staff token is only a portfolio pilot shortcut. It must be replaced with individual staff sign-in and role checks before a clinic pilot.
+- The project has not been load-tested, security-reviewed, or validated for clinical use.
+- QueueCare stores only a display name and chosen service. Do not enter symptoms, diagnoses, or other medical details.
+- Mobile app store publishing is not included. The current mobile delivery is an Expo Go preview.

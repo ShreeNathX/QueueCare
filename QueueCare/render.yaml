@@ -1,0 +1,51 @@
+services:
+  - type: web
+    name: queuecare
+    runtime: docker
+    rootDir: QueueCare
+    dockerfilePath: backend/Dockerfile
+    dockerContext: .
+    plan: 0.5c-512mb
+    region: singapore
+    healthCheckPath: /health/ready
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: queuecare-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: queuecare-cache
+          property: connectionString
+      - key: STAFF_API_TOKEN
+        generateValue: true
+      - key: DEFAULT_CLINIC_ID
+        value: demo-clinic
+      - key: CLINIC_TIMEZONE
+        value: Asia/Kolkata
+      - key: DB_POOL_SIZE
+        value: "3"
+      - key: DB_MAX_OVERFLOW
+        value: "2"
+      - key: CHECKIN_RATE_LIMIT
+        value: "120"
+      - key: CHECKIN_RATE_WINDOW_SECONDS
+        value: "60"
+      - key: PORT
+        value: "10000"
+
+  - type: keyvalue
+    name: queuecare-cache
+    plan: 256mb
+    region: singapore
+    ipAllowList: []
+    persistenceMode: journal-snapshot
+
+databases:
+  - name: queuecare-db
+    databaseName: queuecare
+    user: queuecare
+    plan: 0.1c-256mb
+    region: singapore
+    ipAllowList: []

@@ -1,0 +1,17 @@
+{
+  "expo": {
+    "name": "QueueCare Patient",
+    "slug": "queuecare-patient",
+    "version": "0.1.0",
+    "scheme": "queuecare",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "plugins": ["expo-secure-store"],
+    "android": {
+      "package": "com.queuecare.patient"
+    },
+    "ios": {
+      "bundleIdentifier": "com.queuecare.patient"
+    }
+  }
+}

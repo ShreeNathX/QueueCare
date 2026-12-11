@@ -1,0 +1,14 @@
+QueueCare/backend/.env
+QueueCare/backend/.venv/
+QueueCare/backend/**/__pycache__/
+QueueCare/frontend/node_modules/
+QueueCare/frontend/dist/
+QueueCareMobile/.env
+QueueCareMobile/node_modules/
+QueueCareMobile/.expo/
+QueueCareMobile/dist/
+QueueCareMobile/android/
+QueueCareMobile/ios/
+__pycache__/
+*.py[cod]
+*.db

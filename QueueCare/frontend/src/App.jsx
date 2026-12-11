@@ -1,0 +1,347 @@
+import { useEffect, useState } from 'react'
+
+const API_BASE = import.meta.env.VITE_API_URL || '/api'
+const CLINIC_ID = 'demo-clinic'
+
+const statusLabels = {
+  waiting: 'Waiting',
+  called: 'Called',
+  in_service: 'In service',
+  completed: 'Completed',
+  cancelled: 'Cancelled',
+  no_show: 'No-show',
+}
+
+async function apiRequest(path, token, options = {}) {
+  const response = await fetch(`${API_BASE}${path}`, {
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Staff-Token': token,
+      ...options.headers,
+    },
+  })
+
+  const body = await response.json().catch(() => ({}))
+  if (!response.ok) {
+    const message = typeof body.detail === 'string' ? body.detail : 'The request could not be completed.'
+    throw new Error(message)
+  }
+  return body
+}
+
+function BrandMark() {
+  return (
+    <svg viewBox="0 0 36 36" aria-hidden="true">
+      <rect x="2" y="2" width="32" height="32" rx="10" fill="currentColor" />
+      <path d="M11 18h14M18 11v14" stroke="white" strokeWidth="2.4" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+function RefreshIcon() {
+  return (
+    <svg viewBox="0 0 20 20" aria-hidden="true">
+      <path d="M16 8a6.1 6.1 0 0 0-10.8-2L4 7m0-4v4h4M4 12a6.1 6.1 0 0 0 10.8 2L16 13m0 4v-4h-4" />
+    </svg>
+  )
+}
+
+function App() {
+  const [staffToken, setStaffToken] = useState('')
+  const [tokenInput, setTokenInput] = useState('')
+  const [connected, setConnected] = useState(false)
+  const [entries, setEntries] = useState([])
+  const [nextCursor, setNextCursor] = useState(null)
+  const [summary, setSummary] = useState({ waiting_count: 0, in_service_count: 0, average_service_minutes: 10 })
+  const [displayName, setDisplayName] = useState('')
+  const [service, setService] = useState('General visit')
+  const [loading, setLoading] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+
+  async function loadQueue(token = staffToken, cursor = null, append = false) {
+    setLoading(true)
+    setError('')
+    try {
+      const params = new URLSearchParams({ clinic_id: CLINIC_ID, limit: '50' })
+      if (cursor) params.set('after_id', String(cursor))
+      const result = await apiRequest(`/queue?${params.toString()}`, token)
+      setEntries((current) => (append ? [...current, ...result.items] : result.items))
+      setNextCursor(result.next_cursor)
+      setSummary({
+        waiting_count: result.waiting_count,
+        in_service_count: result.in_service_count,
+        average_service_minutes: result.average_service_minutes,
+      })
+      setConnected(true)
+      setStaffToken(token)
+      setTokenInput(token)
+      sessionStorage.setItem('queuecareStaffToken', token)
+    } catch (requestError) {
+      setConnected(false)
+      setError(requestError.message)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    const savedToken = sessionStorage.getItem('queuecareStaffToken')
+    if (savedToken) loadQueue(savedToken)
+  }, [])
+
+  useEffect(() => {
+    if (!connected || !staffToken) return undefined
+    const timer = window.setInterval(() => loadQueue(staffToken), 20000)
+    return () => window.clearInterval(timer)
+  }, [connected, staffToken])
+
+  async function handleConnect(event) {
+    event.preventDefault()
+    const token = tokenInput.trim()
+    if (!token) {
+      setError('Enter the staff token from the local setup.')
+      return
+    }
+    await loadQueue(token)
+  }
+
+  async function handleAddVisitor(event) {
+    event.preventDefault()
+    setSaving(true)
+    setError('')
+    setNotice('')
+    try {
+      const result = await apiRequest(
+        `/queue?clinic_id=${encodeURIComponent(CLINIC_ID)}`,
+        staffToken,
+        {
+          method: 'POST',
+          body: JSON.stringify({ display_name: displayName.trim(), service: service.trim() }),
+        },
+      )
+      setNotice(`${result.ticket_code} added to the queue.`)
+      setDisplayName('')
+      await loadQueue(staffToken)
+    } catch (requestError) {
+      setError(requestError.message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function handleStatusChange(entryId, nextStatus) {
+    setError('')
+    setNotice('')
+    try {
+      await apiRequest(
+        `/queue/${entryId}?clinic_id=${encodeURIComponent(CLINIC_ID)}`,
+        staffToken,
+        { method: 'PATCH', body: JSON.stringify({ status: nextStatus }) },
+      )
+      await loadQueue(staffToken)
+    } catch (requestError) {
+      setError(requestError.message)
+    }
+  }
+
+  function disconnect() {
+    sessionStorage.removeItem('queuecareStaffToken')
+    setConnected(false)
+    setStaffToken('')
+    setTokenInput('')
+    setEntries([])
+    setNextCursor(null)
+    setError('')
+  }
+
+  return (
+    <main className="app-shell">
+      <header className="topbar">
+        <a className="brand" href="#top" aria-label="QueueCare home">
+          <span className="brand-mark"><BrandMark /></span>
+          <span>QueueCare</span>
+        </a>
+        <div className="topbar-right">
+          <span className={`connection-state ${connected ? 'is-connected' : ''}`}>
+            <span className="state-dot" />
+            {connected ? 'Connected' : 'Not connected'}
+          </span>
+          {connected && <button className="text-button" onClick={disconnect}>Sign out</button>}
+        </div>
+      </header>
+
+      <section className="page-heading" id="top">
+        <div>
+          <p className="eyebrow">FRONT DESK</p>
+          <h1>Queue overview</h1>
+          <p className="subheading">Keep today’s visits moving with a clear view of who is next.</p>
+        </div>
+        {connected && (
+          <button className="button button-secondary refresh-button" onClick={() => loadQueue()} disabled={loading}>
+            <RefreshIcon />
+            {loading ? 'Updating' : 'Refresh'}
+          </button>
+        )}
+      </section>
+
+      {!connected ? (
+        <section className="connect-card">
+          <div className="card-icon"><BrandMark /></div>
+          <div className="connect-copy">
+            <h2>Connect your staff account</h2>
+            <p>For this local demo, enter the staff token configured in <code>backend/.env</code>.</p>
+          </div>
+          <form className="connect-form" onSubmit={handleConnect}>
+            <label htmlFor="staff-token">Staff token</label>
+            <div className="connect-input-row">
+              <input
+                id="staff-token"
+                type="password"
+                value={tokenInput}
+                onChange={(event) => setTokenInput(event.target.value)}
+                placeholder="Enter token"
+                autoComplete="current-password"
+              />
+              <button className="button button-primary" type="submit" disabled={loading}>
+                {loading ? 'Connecting' : 'Connect'}
+              </button>
+            </div>
+          </form>
+        </section>
+      ) : (
+        <>
+          <section className="metrics-grid" aria-label="Queue summary">
+            <article className="metric-card">
+              <span className="metric-label">Waiting</span>
+              <strong>{summary.waiting_count}</strong>
+              <span className="metric-hint">visitors in the queue</span>
+            </article>
+            <article className="metric-card">
+              <span className="metric-label">In service</span>
+              <strong>{summary.in_service_count}</strong>
+              <span className="metric-hint">currently being helped</span>
+            </article>
+            <article className="metric-card">
+              <span className="metric-label">Typical service</span>
+              <strong>{summary.average_service_minutes}<small> min</small></strong>
+              <span className="metric-hint">average of recent visits</span>
+            </article>
+          </section>
+
+          <section className="workspace-grid">
+            <article className="panel add-panel">
+              <div className="panel-heading">
+                <div>
+                  <p className="eyebrow">NEW VISIT</p>
+                  <h2>Add to queue</h2>
+                </div>
+                <span className="step-number">01</span>
+              </div>
+              <form className="visitor-form" onSubmit={handleAddVisitor}>
+                <label htmlFor="visitor-name">Visitor name</label>
+                <input
+                  id="visitor-name"
+                  value={displayName}
+                  onChange={(event) => setDisplayName(event.target.value)}
+                  maxLength={80}
+                  placeholder="Name for the queue"
+                  required
+                />
+                <label htmlFor="service-name">Service</label>
+                <input
+                  id="service-name"
+                  value={service}
+                  onChange={(event) => setService(event.target.value)}
+                  maxLength={80}
+                  placeholder="For example, general visit"
+                  required
+                />
+                <button className="button button-primary add-button" type="submit" disabled={saving}>
+                  {saving ? 'Adding visitor' : 'Add visitor'}
+                </button>
+              </form>
+              {notice && <p className="feedback success-message" role="status">{notice}</p>}
+            </article>
+
+            <section className="panel queue-panel" aria-labelledby="queue-title">
+              <div className="panel-heading queue-heading">
+                <div>
+                  <p className="eyebrow">LIVE LIST</p>
+                  <h2 id="queue-title">Today’s queue</h2>
+                </div>
+                <span className="queue-date">Local today</span>
+              </div>
+              <div className="queue-table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Ticket</th>
+                      <th>Visitor</th>
+                      <th>Wait estimate</th>
+                      <th>Status</th>
+                      <th><span className="visually-hidden">Actions</span></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {entries.map((entry) => (
+                      <tr key={entry.id}>
+                        <td><span className="ticket-code">{entry.ticket_code}</span></td>
+                        <td>
+                          <span className="visitor-name">{entry.display_name}</span>
+                          <span className="service-name">{entry.service}</span>
+                        </td>
+                        <td>{entry.eta_minutes === null ? 'Not available' : `${entry.eta_minutes} min`}</td>
+                        <td><span className={`status-pill status-${entry.status}`}>{statusLabels[entry.status]}</span></td>
+                        <td className="actions-cell">
+                          {entry.status === 'waiting' && (
+                            <>
+                              <button className="small-action" onClick={() => handleStatusChange(entry.id, 'called')}>Call</button>
+                              <button className="small-action muted-action" onClick={() => handleStatusChange(entry.id, 'cancelled')}>Cancel</button>
+                            </>
+                          )}
+                          {entry.status === 'called' && (
+                            <>
+                              <button className="small-action" onClick={() => handleStatusChange(entry.id, 'in_service')}>Start</button>
+                              <button className="small-action muted-action" onClick={() => handleStatusChange(entry.id, 'no_show')}>No-show</button>
+                            </>
+                          )}
+                          {entry.status === 'in_service' && (
+                            <button className="small-action" onClick={() => handleStatusChange(entry.id, 'completed')}>Complete</button>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                {entries.length === 0 && (
+                  <div className="empty-state">
+                    <span className="empty-mark"><BrandMark /></span>
+                    <h3>The queue is clear</h3>
+                    <p>New visitors will appear here after they are added.</p>
+                  </div>
+                )}
+              </div>
+              {nextCursor && (
+                <div className="load-more-row">
+                  <button className="button button-secondary" onClick={() => loadQueue(staffToken, nextCursor, true)} disabled={loading}>
+                    {loading ? 'Loading' : 'Load more entries'}
+                  </button>
+                </div>
+              )}
+            </section>
+          </section>
+        </>
+      )}
+
+      {error && <div className="error-banner" role="alert">{error}</div>}
+      <footer className="footer-note">
+        QueueCare uses approximate wait estimates. Staff should confirm timing with each visitor.
+      </footer>
+    </main>
+  )
+}
+
+export default App

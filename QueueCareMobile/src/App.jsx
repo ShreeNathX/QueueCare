@@ -1,0 +1,343 @@
+import { useEffect, useState } from 'react'
+import {
+  ActivityIndicator,
+  Pressable,
+  SafeAreaView,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native'
+import * as SecureStore from 'expo-secure-store'
+
+const API_BASE = (process.env.EXPO_PUBLIC_API_URL || 'http://localhost:8000/api').replace(/\/$/, '')
+const CLINIC_ID = 'demo-clinic'
+const TOKEN_KEY = 'queuecare.patient.ticket-token'
+const SERVICES = ['General visit', 'Follow-up', 'Prescription pickup']
+
+const STATUS_COPY = {
+  waiting: {
+    title: 'You are in the queue',
+    detail: 'The clinic team will update your ticket as the queue moves.',
+  },
+  called: {
+    title: 'Please check with reception',
+    detail: 'The clinic is ready for you. Follow the staff instructions.',
+  },
+  in_service: {
+    title: 'Your visit is in progress',
+    detail: 'Your ticket will update when the visit is complete.',
+  },
+  completed: {
+    title: 'Your visit is complete',
+    detail: 'Thank you. You can close this ticket or start a new check-in.',
+  },
+  cancelled: {
+    title: 'This ticket was cancelled',
+    detail: 'Please speak with reception if you still need help.',
+  },
+  no_show: {
+    title: 'This ticket has expired',
+    detail: 'Please speak with reception to join today’s queue.',
+  },
+}
+
+async function requestJson(path, options = {}) {
+  const response = await fetch(`${API_BASE}${path}`, options)
+  const result = await response.json().catch(() => ({}))
+  if (!response.ok) {
+    const message = typeof result.detail === 'string' ? result.detail : 'The request could not be completed.'
+    throw new Error(message)
+  }
+  return result
+}
+
+function App() {
+  const [screen, setScreen] = useState('loading')
+  const [name, setName] = useState('')
+  const [service, setService] = useState(SERVICES[0])
+  const [ticket, setTicket] = useState(null)
+  const [ticketToken, setTicketToken] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [refreshing, setRefreshing] = useState(false)
+  const [error, setError] = useState('')
+  const [updatedAt, setUpdatedAt] = useState(null)
+
+  async function refreshTicket(token = ticketToken, quiet = false) {
+    if (!token) return
+    if (!quiet) setRefreshing(true)
+    try {
+      const result = await requestJson('/patient/ticket', {
+        headers: { 'X-Ticket-Token': token },
+      })
+      setTicket(result)
+      setUpdatedAt(new Date())
+      setError('')
+      setScreen('ticket')
+    } catch (requestError) {
+      if (!quiet) setError(requestError.message)
+    } finally {
+      if (!quiet) setRefreshing(false)
+    }
+  }
+
+  useEffect(() => {
+    let active = true
+    SecureStore.getItemAsync(TOKEN_KEY)
+      .then((savedToken) => {
+        if (!active) return
+        if (savedToken) {
+          setTicketToken(savedToken)
+          return refreshTicket(savedToken)
+        }
+        setScreen('checkin')
+      })
+      .catch(() => {
+        if (active) setScreen('checkin')
+      })
+    return () => { active = false }
+  }, [])
+
+  useEffect(() => {
+    if (screen !== 'ticket' || !ticketToken) return undefined
+    const timer = setInterval(() => refreshTicket(ticketToken, true), 20000)
+    return () => clearInterval(timer)
+  }, [screen, ticketToken])
+
+  async function joinQueue() {
+    const cleanName = name.trim()
+    if (!cleanName) {
+      setError('Enter your name to get a ticket.')
+      return
+    }
+
+    setBusy(true)
+    setError('')
+    try {
+      const result = await requestJson(`/patient/check-in?clinic_id=${encodeURIComponent(CLINIC_ID)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ display_name: cleanName, service }),
+      })
+      await SecureStore.setItemAsync(TOKEN_KEY, result.access_token)
+      setTicketToken(result.access_token)
+      setTicket({
+        ticket_code: result.ticket_code,
+        service,
+        status: result.status,
+        eta_minutes: result.eta_minutes,
+        created_at: result.created_at,
+      })
+      setUpdatedAt(new Date())
+      setScreen('ticket')
+    } catch (requestError) {
+      setError(requestError.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function startNewTicket() {
+    await SecureStore.deleteItemAsync(TOKEN_KEY)
+    setTicketToken('')
+    setTicket(null)
+    setName('')
+    setService(SERVICES[0])
+    setError('')
+    setScreen('checkin')
+  }
+
+  const statusInfo = ticket ? STATUS_COPY[ticket.status] : null
+
+  return (
+    <SafeAreaView style={styles.safeArea}>
+      <StatusBar barStyle="dark-content" backgroundColor={colors.paper} />
+      <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
+        <View style={styles.topbar}>
+          <View style={styles.brandMark}><Text style={styles.brandPlus}>+</Text></View>
+          <Text style={styles.brandName}>QueueCare</Text>
+          <View style={styles.topbarSpacer} />
+          <Text style={styles.topbarLabel}>PATIENT</Text>
+        </View>
+
+        <View style={styles.intro}>
+          <Text style={styles.kicker}>YOUR CLINIC VISIT</Text>
+          <Text style={styles.heading}>{screen === 'ticket' ? 'Your queue ticket' : 'Join the queue'}</Text>
+          <Text style={styles.introText}>
+            Check in simply and keep an eye on your place while the clinic helps other visitors.
+          </Text>
+        </View>
+
+        {screen === 'loading' ? (
+          <View style={styles.loadingCard}>
+            <ActivityIndicator color={colors.forest} />
+            <Text style={styles.loadingText}>Loading your ticket</Text>
+          </View>
+        ) : screen === 'ticket' && ticket ? (
+          <View style={styles.ticketCard}>
+            <View style={styles.ticketTopline}>
+              <Text style={styles.ticketLabel}>TODAY’S TICKET</Text>
+              <View style={styles.liveMark}><View style={styles.liveDot} /><Text style={styles.liveText}>LIVE</Text></View>
+            </View>
+            <Text style={styles.ticketCode}>{ticket.ticket_code}</Text>
+            <View style={styles.divider} />
+            <Text style={styles.statusTitle}>{statusInfo?.title || 'Ticket status'}</Text>
+            <Text style={styles.statusDetail}>{statusInfo?.detail || ''}</Text>
+            {ticket.status === 'waiting' && (
+              <View style={styles.estimateBox}>
+                <Text style={styles.estimateCaption}>ESTIMATED WAIT</Text>
+                <Text style={styles.estimateValue}>
+                  {ticket.eta_minutes === null ? 'Updating' : `About ${ticket.eta_minutes} min`}
+                </Text>
+                <Text style={styles.estimateNote}>This is an estimate and may change.</Text>
+              </View>
+            )}
+            <View style={styles.serviceRow}>
+              <Text style={styles.serviceCaption}>SERVICE</Text>
+              <Text style={styles.serviceValue}>{ticket.service}</Text>
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => refreshTicket()}
+              style={({ pressed }) => [styles.secondaryButton, pressed && styles.buttonPressed]}
+              disabled={refreshing}
+            >
+              {refreshing ? <ActivityIndicator color={colors.forest} /> : <Text style={styles.secondaryButtonText}>Refresh ticket</Text>}
+            </Pressable>
+            {updatedAt && <Text style={styles.updatedText}>Updated {updatedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Text>}
+            {['completed', 'cancelled', 'no_show'].includes(ticket.status) && (
+              <Pressable accessibilityRole="button" onPress={startNewTicket} style={styles.newTicketButton}>
+                <Text style={styles.newTicketText}>Start a new check-in</Text>
+              </Pressable>
+            )}
+          </View>
+        ) : (
+          <View style={styles.formCard}>
+            <Text style={styles.formTitle}>A few details first</Text>
+            <Text style={styles.formDescription}>Use the name you would like reception to call.</Text>
+            <Text style={styles.fieldLabel}>YOUR NAME</Text>
+            <TextInput
+              accessibilityLabel="Your name"
+              value={name}
+              onChangeText={setName}
+              maxLength={80}
+              placeholder="Enter your name"
+              placeholderTextColor={colors.muted}
+              style={styles.textInput}
+              returnKeyType="done"
+            />
+            <Text style={styles.fieldLabel}>SERVICE</Text>
+            <View style={styles.serviceOptions}>
+              {SERVICES.map((option) => (
+                <Pressable
+                  key={option}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: service === option }}
+                  onPress={() => setService(option)}
+                  style={[styles.serviceOption, service === option && styles.serviceOptionSelected]}
+                >
+                  <Text style={[styles.serviceOptionText, service === option && styles.serviceOptionTextSelected]}>{option}</Text>
+                </Pressable>
+              ))}
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              onPress={joinQueue}
+              disabled={busy}
+              style={({ pressed }) => [styles.primaryButton, pressed && styles.buttonPressed, busy && styles.disabledButton]}
+            >
+              {busy ? <ActivityIndicator color={colors.white} /> : <Text style={styles.primaryButtonText}>Get my ticket</Text>}
+            </Pressable>
+            <Text style={styles.privacyText}>We only ask for your name and service. Do not enter medical details.</Text>
+          </View>
+        )}
+
+        {error ? <Text accessibilityRole="alert" style={styles.errorText}>{error}</Text> : null}
+
+        <View style={styles.helpCard}>
+          <Text style={styles.helpTitle}>Need help?</Text>
+          <Text style={styles.helpText}>Reception can check you in or answer questions about your ticket.</Text>
+        </View>
+
+        <Text style={styles.footer}>QueueCare uses approximate wait times. The clinic can confirm your timing.</Text>
+      </ScrollView>
+    </SafeAreaView>
+  )
+}
+
+const colors = {
+  paper: '#F5F4ED',
+  surface: '#FFFEF9',
+  ink: '#25382F',
+  muted: '#5F7067',
+  forest: '#205F4E',
+  forestDark: '#174A3D',
+  line: '#E1E4DA',
+  paleGreen: '#E7EFE5',
+  terracotta: '#B25B3E',
+  paleRed: '#F5E5DF',
+  white: '#FFFFFF',
+}
+
+const styles = StyleSheet.create({
+  safeArea: { flex: 1, backgroundColor: colors.paper },
+  page: { flexGrow: 1, width: '100%', maxWidth: 560, alignSelf: 'center', paddingHorizontal: 22, paddingBottom: 30 },
+  topbar: { height: 68, flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: colors.line },
+  brandMark: { width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.forest },
+  brandPlus: { color: colors.white, fontSize: 24, fontWeight: '500', lineHeight: 27 },
+  brandName: { marginLeft: 10, color: colors.ink, fontSize: 17, fontWeight: '700', letterSpacing: -0.3 },
+  topbarSpacer: { flex: 1 },
+  topbarLabel: { color: colors.muted, fontSize: 10, fontWeight: '700', letterSpacing: 1.2 },
+  intro: { paddingTop: 32, paddingBottom: 22 },
+  kicker: { marginBottom: 8, color: colors.forest, fontSize: 10, fontWeight: '700', letterSpacing: 1.4 },
+  heading: { color: colors.ink, fontSize: 31, lineHeight: 38, fontWeight: '700', letterSpacing: -0.8 },
+  introText: { marginTop: 9, color: colors.muted, fontSize: 14, lineHeight: 21 },
+  formCard: { padding: 20, backgroundColor: colors.surface, borderColor: colors.line, borderWidth: 1, borderRadius: 14 },
+  formTitle: { color: colors.ink, fontSize: 18, fontWeight: '700' },
+  formDescription: { marginTop: 5, marginBottom: 22, color: colors.muted, fontSize: 13, lineHeight: 19 },
+  fieldLabel: { marginBottom: 8, color: colors.muted, fontSize: 10, fontWeight: '700', letterSpacing: 1.1 },
+  textInput: { height: 48, marginBottom: 21, paddingHorizontal: 13, color: colors.ink, backgroundColor: colors.white, borderColor: colors.line, borderWidth: 1, borderRadius: 8, fontSize: 15 },
+  serviceOptions: { gap: 8, marginBottom: 22 },
+  serviceOption: { minHeight: 43, justifyContent: 'center', paddingHorizontal: 13, backgroundColor: colors.surface, borderColor: colors.line, borderWidth: 1, borderRadius: 8 },
+  serviceOptionSelected: { backgroundColor: colors.paleGreen, borderColor: colors.forest },
+  serviceOptionText: { color: colors.ink, fontSize: 13 },
+  serviceOptionTextSelected: { color: colors.forestDark, fontWeight: '600' },
+  primaryButton: { height: 48, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.forest, borderRadius: 8 },
+  primaryButtonText: { color: colors.white, fontSize: 14, fontWeight: '700' },
+  disabledButton: { opacity: 0.7 },
+  buttonPressed: { opacity: 0.78 },
+  privacyText: { marginTop: 14, color: colors.muted, textAlign: 'center', fontSize: 11, lineHeight: 16 },
+  ticketCard: { padding: 21, backgroundColor: colors.surface, borderColor: colors.line, borderWidth: 1, borderRadius: 14 },
+  ticketTopline: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  ticketLabel: { color: colors.muted, fontSize: 10, fontWeight: '700', letterSpacing: 1.1 },
+  liveMark: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  liveDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.forest },
+  liveText: { color: colors.forest, fontSize: 9, fontWeight: '700', letterSpacing: 0.8 },
+  ticketCode: { marginTop: 10, color: colors.ink, fontSize: 36, fontWeight: '700', letterSpacing: 1 },
+  divider: { height: 1, marginVertical: 18, backgroundColor: colors.line },
+  statusTitle: { color: colors.ink, fontSize: 18, fontWeight: '700' },
+  statusDetail: { marginTop: 6, color: colors.muted, fontSize: 13, lineHeight: 19 },
+  estimateBox: { marginTop: 20, padding: 15, backgroundColor: colors.paleGreen, borderRadius: 9 },
+  estimateCaption: { color: colors.forestDark, fontSize: 9, fontWeight: '700', letterSpacing: 1.1 },
+  estimateValue: { marginTop: 4, color: colors.forestDark, fontSize: 22, fontWeight: '700' },
+  estimateNote: { marginTop: 3, color: colors.muted, fontSize: 11 },
+  serviceRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: colors.line },
+  serviceCaption: { color: colors.muted, fontSize: 10, fontWeight: '700', letterSpacing: 1 },
+  serviceValue: { color: colors.ink, fontSize: 13, fontWeight: '600' },
+  secondaryButton: { height: 45, alignItems: 'center', justifyContent: 'center', marginTop: 17, backgroundColor: colors.surface, borderColor: colors.forest, borderWidth: 1, borderRadius: 8 },
+  secondaryButtonText: { color: colors.forestDark, fontSize: 13, fontWeight: '700' },
+  updatedText: { marginTop: 9, color: colors.muted, textAlign: 'center', fontSize: 10 },
+  newTicketButton: { alignItems: 'center', marginTop: 18, paddingTop: 16, borderTopWidth: 1, borderTopColor: colors.line },
+  newTicketText: { color: colors.forestDark, fontSize: 13, fontWeight: '700' },
+  loadingCard: { minHeight: 140, alignItems: 'center', justifyContent: 'center', gap: 12, backgroundColor: colors.surface, borderColor: colors.line, borderWidth: 1, borderRadius: 14 },
+  loadingText: { color: colors.muted, fontSize: 13 },
+  errorText: { marginTop: 12, padding: 12, color: '#782F24', backgroundColor: colors.paleRed, borderRadius: 8, fontSize: 12, lineHeight: 18 },
+  helpCard: { marginTop: 17, padding: 16, backgroundColor: '#ECEDE4', borderRadius: 11 },
+  helpTitle: { color: colors.ink, fontSize: 13, fontWeight: '700' },
+  helpText: { marginTop: 5, color: colors.muted, fontSize: 12, lineHeight: 18 },
+  footer: { marginTop: 19, color: colors.muted, textAlign: 'center', fontSize: 10, lineHeight: 16 },
+})
+
+export default App
