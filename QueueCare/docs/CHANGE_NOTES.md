@@ -23,6 +23,15 @@
 - Added bounded queue pages, status transition checks, and clinic-local operating day handling.
 - Updated interface colors, spacing, focus outlines, and status labels. Important states use text as well as color.
 
+### QA fixes
+
+- The dashboard now lists active tickets only and refreshes every page staff have loaded without dropping later pages.
+- Old in-service tickets are closed as cancelled at the clinic-day boundary, so patient tickets can recover.
+- A missing patient ticket clears its stale device token and returns to check-in. Network failures show a retry action.
+- Patient check-in now rejects service names outside the mobile app's offered choices.
+- Updated the web and mobile palette to navy, teal, and copper with higher text contrast.
+- Aligned Expo and React Native versions, added a dependency lockfile, and overrode the vulnerable transitive `minimatch` version.
+
 ### Local development and deployment
 
 - Simplified local startup and shutdown to one Docker Compose command each.

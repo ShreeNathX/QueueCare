@@ -21,13 +21,14 @@ Help a small clinic reduce uncertainty around walk-in waits. Staff manage one qu
 5. Patients can read only their own ticket through an `X-Ticket-Token` header.
 6. Both apps refresh from the same API every 20 seconds.
 7. Wait estimates use queue position and the average duration of the 50 most recent completed visits, with a 10-minute default before history exists.
-8. Queue pages are bounded to at most 100 entries and support cursor pagination.
-9. Stale waiting and called tickets are marked no-show after the clinic's operating day ends.
+8. The staff queue shows active waiting, called, and in-service tickets. Pages are bounded to at most 100 entries and support cursor pagination.
+9. Stale waiting and called tickets are marked no-show after the clinic's operating day ends. Unfinished in-service tickets are closed as cancelled.
 10. The clinic operating day uses a configured IANA timezone. The demo clinic defaults to `Asia/Kolkata`.
 
 ### Quality and security
 
 - Validate input length and accepted state changes at the API boundary and in PostgreSQL.
+- Validate patient service choices at the API boundary.
 - Use database transactions for staff status changes.
 - Rate limit patient check-ins through Redis so limits work across API instances.
 - Keep credentials and service tokens out of source control and Docker images.
@@ -42,7 +43,7 @@ Help a small clinic reduce uncertainty around walk-in waits. Staff manage one qu
 | --- | --- | --- | --- |
 | GET | `/health` | Confirm the app process is running | Public |
 | GET | `/health/ready` | Confirm PostgreSQL and Redis are reachable | Public |
-| GET | `/api/queue` | Read a bounded queue page and summary | Staff token |
+| GET | `/api/queue` | Read a bounded page of active tickets and a queue summary | Staff token |
 | POST | `/api/queue` | Add a visitor from the staff dashboard | Staff token |
 | PATCH | `/api/queue/{entry_id}` | Advance a ticket status | Staff token |
 | POST | `/api/patient/check-in` | Create a patient ticket | Public, rate limited |
@@ -94,7 +95,7 @@ flowchart LR
 
 ## Interface design notes
 
-The web and mobile screens use a warm paper background, dark forest green actions, deep green text, and a muted terracotta accent. The palette is original to QueueCare. The design takes usability cues from the [NHS App design system](https://design-system.nhsapp.service.nhs.uk/), which covers web, iOS, and Android, and the [NHS digital service manual colour guidance](https://service-manual.nhs.uk/design-system/styles/colour). Status is shown with text as well as color. The NHS guidance recommends WCAG 2.2 AA contrast ratios of at least 4.5:1 for small text and 3:1 for large text and interface components.
+The web and mobile screens use a cool light background, deep navy text, teal actions, and a restrained copper focus accent. The palette is original to QueueCare. The design takes usability cues from the [NHS App design system](https://design-system.nhsapp.service.nhs.uk/), which covers web, iOS, and Android, and the [NHS digital service manual colour guidance](https://service-manual.nhs.uk/design-system/styles/colour). Status is shown with text as well as color. The NHS guidance recommends WCAG 2.2 AA contrast ratios of at least 4.5:1 for small text and 3:1 for large text and interface components.
 
 ## Known limits
 

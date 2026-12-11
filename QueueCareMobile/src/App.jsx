@@ -49,7 +49,9 @@ async function requestJson(path, options = {}) {
   const result = await response.json().catch(() => ({}))
   if (!response.ok) {
     const message = typeof result.detail === 'string' ? result.detail : 'The request could not be completed.'
-    throw new Error(message)
+    const error = new Error(message)
+    error.status = response.status
+    throw error
   }
   return result
 }
@@ -77,7 +79,20 @@ function App() {
       setError('')
       setScreen('ticket')
     } catch (requestError) {
-      if (!quiet) setError(requestError.message)
+      if (requestError.status === 404) {
+        try {
+          await SecureStore.deleteItemAsync(TOKEN_KEY)
+        } catch {
+          // Keep the current session recoverable even if secure storage is unavailable.
+        }
+        setTicketToken('')
+        setTicket(null)
+        setScreen('checkin')
+        setError('This ticket is no longer available. Start a new check-in.')
+      } else if (!quiet) {
+        setError(requestError.message)
+        if (screen === 'loading') setScreen('ticket_error')
+      }
     } finally {
       if (!quiet) setRefreshing(false)
     }
@@ -121,7 +136,6 @@ function App() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ display_name: cleanName, service }),
       })
-      await SecureStore.setItemAsync(TOKEN_KEY, result.access_token)
       setTicketToken(result.access_token)
       setTicket({
         ticket_code: result.ticket_code,
@@ -132,6 +146,11 @@ function App() {
       })
       setUpdatedAt(new Date())
       setScreen('ticket')
+      try {
+        await SecureStore.setItemAsync(TOKEN_KEY, result.access_token)
+      } catch {
+        setError('Your ticket is active, but this device could not save it. Keep the app open until your visit is complete.')
+      }
     } catch (requestError) {
       setError(requestError.message)
     } finally {
@@ -174,6 +193,19 @@ function App() {
           <View style={styles.loadingCard}>
             <ActivityIndicator color={colors.forest} />
             <Text style={styles.loadingText}>Loading your ticket</Text>
+          </View>
+        ) : screen === 'ticket_error' ? (
+          <View style={styles.loadingCard}>
+            <Text style={styles.loadingText}>Your saved ticket could not be loaded.</Text>
+            <Text accessibilityRole="alert" style={styles.errorText}>{error}</Text>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => refreshTicket(ticketToken)}
+              disabled={refreshing}
+              style={({ pressed }) => [styles.secondaryButton, pressed && styles.buttonPressed]}
+            >
+              {refreshing ? <ActivityIndicator color={colors.forest} /> : <Text style={styles.secondaryButtonText}>Try again</Text>}
+            </Pressable>
           </View>
         ) : screen === 'ticket' && ticket ? (
           <View style={styles.ticketCard}>
@@ -254,7 +286,7 @@ function App() {
           </View>
         )}
 
-        {error ? <Text accessibilityRole="alert" style={styles.errorText}>{error}</Text> : null}
+        {error && screen !== 'ticket_error' ? <Text accessibilityRole="alert" style={styles.errorText}>{error}</Text> : null}
 
         <View style={styles.helpCard}>
           <Text style={styles.helpTitle}>Need help?</Text>
@@ -268,16 +300,15 @@ function App() {
 }
 
 const colors = {
-  paper: '#F5F4ED',
-  surface: '#FFFEF9',
-  ink: '#25382F',
-  muted: '#5F7067',
-  forest: '#205F4E',
-  forestDark: '#174A3D',
-  line: '#E1E4DA',
-  paleGreen: '#E7EFE5',
-  terracotta: '#B25B3E',
-  paleRed: '#F5E5DF',
+  paper: '#F3F6F6',
+  surface: '#FFFFFF',
+  ink: '#17313F',
+  muted: '#4D6471',
+  forest: '#176B5D',
+  forestDark: '#10534B',
+  line: '#D9E3E7',
+  paleGreen: '#E2F0EC',
+  paleRed: '#FCEBE6',
   white: '#FFFFFF',
 }
 
@@ -334,7 +365,7 @@ const styles = StyleSheet.create({
   loadingCard: { minHeight: 140, alignItems: 'center', justifyContent: 'center', gap: 12, backgroundColor: colors.surface, borderColor: colors.line, borderWidth: 1, borderRadius: 14 },
   loadingText: { color: colors.muted, fontSize: 13 },
   errorText: { marginTop: 12, padding: 12, color: '#782F24', backgroundColor: colors.paleRed, borderRadius: 8, fontSize: 12, lineHeight: 18 },
-  helpCard: { marginTop: 17, padding: 16, backgroundColor: '#ECEDE4', borderRadius: 11 },
+  helpCard: { marginTop: 17, padding: 16, backgroundColor: '#EAF0F3', borderRadius: 11 },
   helpTitle: { color: colors.ink, fontSize: 13, fontWeight: '700' },
   helpText: { marginTop: 5, color: colors.muted, fontSize: 12, lineHeight: 18 },
   footer: { marginTop: 19, color: colors.muted, textAlign: 'center', fontSize: 10, lineHeight: 16 },

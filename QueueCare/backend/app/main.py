@@ -58,7 +58,7 @@ def utc_day_bounds() -> tuple[datetime, datetime]:
 
 
 def expire_stale_entries(session: Session, clinic_id: str, day_start: datetime) -> None:
-    result = session.execute(
+    no_shows = session.execute(
         update(QueueEntry)
         .where(
             QueueEntry.clinic_id == clinic_id,
@@ -67,7 +67,16 @@ def expire_stale_entries(session: Session, clinic_id: str, day_start: datetime) 
         )
         .values(status="no_show")
     )
-    if result.rowcount:
+    unfinished_visits = session.execute(
+        update(QueueEntry)
+        .where(
+            QueueEntry.clinic_id == clinic_id,
+            QueueEntry.created_at < day_start,
+            QueueEntry.status == "in_service",
+        )
+        .values(status="cancelled")
+    )
+    if no_shows.rowcount or unfinished_visits.rowcount:
         session.commit()
 
 
@@ -174,7 +183,10 @@ def get_queue(
     statement = (
         select(QueueEntry, positions.c.position)
         .outerjoin(positions, QueueEntry.id == positions.c.entry_id)
-        .where(*common_filters)
+        .where(
+            *common_filters,
+            QueueEntry.status.in_(("waiting", "called", "in_service")),
+        )
         .order_by(QueueEntry.id)
         .limit(limit + 1)
     )
@@ -309,6 +321,8 @@ def patient_check_in(
     service = entry_data.service.strip()
     if not display_name or not service:
         raise HTTPException(status_code=422, detail="Name and service are required.")
+    if service not in {"General visit", "Follow-up", "Prescription pickup"}:
+        raise HTTPException(status_code=422, detail="Choose one of the available services.")
 
     day_start, day_end = utc_day_bounds()
     expire_stale_entries(session, clinic_id, day_start)

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 const API_BASE = import.meta.env.VITE_API_URL || '/api'
 const CLINIC_ID = 'demo-clinic'
@@ -25,7 +25,9 @@ async function apiRequest(path, token, options = {}) {
   const body = await response.json().catch(() => ({}))
   if (!response.ok) {
     const message = typeof body.detail === 'string' ? body.detail : 'The request could not be completed.'
-    throw new Error(message)
+    const error = new Error(message)
+    error.status = response.status
+    throw error
   }
   return body
 }
@@ -60,30 +62,82 @@ function App() {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const loadedPages = useRef(1)
+  const requestInFlight = useRef(false)
+
+  async function fetchQueuePage(token, cursor = null) {
+    const params = new URLSearchParams({ clinic_id: CLINIC_ID, limit: '50' })
+    if (cursor) params.set('after_id', String(cursor))
+    return apiRequest(`/queue?${params.toString()}`, token)
+  }
+
+  function updateSummary(result) {
+    setSummary({
+      waiting_count: result.waiting_count,
+      in_service_count: result.in_service_count,
+      average_service_minutes: result.average_service_minutes,
+    })
+  }
 
   async function loadQueue(token = staffToken, cursor = null, append = false) {
+    if (requestInFlight.current) return
+    requestInFlight.current = true
     setLoading(true)
     setError('')
     try {
-      const params = new URLSearchParams({ clinic_id: CLINIC_ID, limit: '50' })
-      if (cursor) params.set('after_id', String(cursor))
-      const result = await apiRequest(`/queue?${params.toString()}`, token)
+      const result = await fetchQueuePage(token, cursor)
       setEntries((current) => (append ? [...current, ...result.items] : result.items))
       setNextCursor(result.next_cursor)
-      setSummary({
-        waiting_count: result.waiting_count,
-        in_service_count: result.in_service_count,
-        average_service_minutes: result.average_service_minutes,
-      })
+      loadedPages.current = append ? loadedPages.current + 1 : 1
+      updateSummary(result)
       setConnected(true)
       setStaffToken(token)
       setTokenInput(token)
       sessionStorage.setItem('queuecareStaffToken', token)
     } catch (requestError) {
       setConnected(false)
+      if (requestError.status === 401) sessionStorage.removeItem('queuecareStaffToken')
       setError(requestError.message)
     } finally {
       setLoading(false)
+      requestInFlight.current = false
+    }
+  }
+
+  async function refreshLoadedPages(token = staffToken) {
+    if (!token || requestInFlight.current) return
+    requestInFlight.current = true
+    setLoading(true)
+    setError('')
+    try {
+      let cursor = null
+      let result = null
+      let pagesFetched = 0
+      const entriesToRefresh = []
+
+      while (pagesFetched < loadedPages.current) {
+        result = await fetchQueuePage(token, cursor)
+        entriesToRefresh.push(...result.items)
+        cursor = result.next_cursor
+        pagesFetched += 1
+        if (!cursor) break
+      }
+
+      setEntries(entriesToRefresh)
+      setNextCursor(cursor)
+      loadedPages.current = Math.max(1, pagesFetched)
+      if (result) updateSummary(result)
+    } catch (requestError) {
+      setError(requestError.message)
+      if (requestError.status === 401) {
+        sessionStorage.removeItem('queuecareStaffToken')
+        setConnected(false)
+        setStaffToken('')
+        setTokenInput('')
+      }
+    } finally {
+      setLoading(false)
+      requestInFlight.current = false
     }
   }
 
@@ -94,7 +148,7 @@ function App() {
 
   useEffect(() => {
     if (!connected || !staffToken) return undefined
-    const timer = window.setInterval(() => loadQueue(staffToken), 20000)
+    const timer = window.setInterval(() => refreshLoadedPages(staffToken), 20000)
     return () => window.clearInterval(timer)
   }, [connected, staffToken])
 
@@ -102,7 +156,7 @@ function App() {
     event.preventDefault()
     const token = tokenInput.trim()
     if (!token) {
-      setError('Enter the staff token from the local setup.')
+      setError('Enter your staff access token.')
       return
     }
     await loadQueue(token)
@@ -124,7 +178,7 @@ function App() {
       )
       setNotice(`${result.ticket_code} added to the queue.`)
       setDisplayName('')
-      await loadQueue(staffToken)
+      await refreshLoadedPages(staffToken)
     } catch (requestError) {
       setError(requestError.message)
     } finally {
@@ -141,7 +195,7 @@ function App() {
         staffToken,
         { method: 'PATCH', body: JSON.stringify({ status: nextStatus }) },
       )
-      await loadQueue(staffToken)
+      await refreshLoadedPages(staffToken)
     } catch (requestError) {
       setError(requestError.message)
     }
@@ -154,6 +208,7 @@ function App() {
     setTokenInput('')
     setEntries([])
     setNextCursor(null)
+    loadedPages.current = 1
     setError('')
   }
 
@@ -180,7 +235,7 @@ function App() {
           <p className="subheading">Keep today’s visits moving with a clear view of who is next.</p>
         </div>
         {connected && (
-          <button className="button button-secondary refresh-button" onClick={() => loadQueue()} disabled={loading}>
+          <button className="button button-secondary refresh-button" onClick={() => refreshLoadedPages()} disabled={loading}>
             <RefreshIcon />
             {loading ? 'Updating' : 'Refresh'}
           </button>
@@ -192,7 +247,7 @@ function App() {
           <div className="card-icon"><BrandMark /></div>
           <div className="connect-copy">
             <h2>Connect your staff account</h2>
-            <p>For this local demo, enter the staff token configured in <code>backend/.env</code>.</p>
+            <p>Enter the staff access token provided by your clinic administrator.</p>
           </div>
           <form className="connect-form" onSubmit={handleConnect}>
             <label htmlFor="staff-token">Staff token</label>
