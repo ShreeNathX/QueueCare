@@ -29,7 +29,7 @@
 - Old in-service tickets are closed as cancelled at the clinic-day boundary, so patient tickets can recover.
 - A missing patient ticket clears its stale device token and returns to check-in. Network failures show a retry action.
 - Patient check-in now rejects service names outside the mobile app's offered choices.
-- Updated the web and mobile palette to navy, teal, and copper with higher text contrast.
+- Updated the web and mobile palette to match the supplied form colors, using dark text and outlines for readability.
 - Aligned Expo and React Native versions, added a dependency lockfile, and overrode the vulnerable transitive `minimatch` version.
 
 ### Local development and deployment

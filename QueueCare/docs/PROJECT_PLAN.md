@@ -95,7 +95,7 @@ flowchart LR
 
 ## Interface design notes
 
-The web and mobile screens use a cool light background, deep navy text, teal actions, and a restrained copper focus accent. The palette is original to QueueCare. The design takes usability cues from the [NHS App design system](https://design-system.nhsapp.service.nhs.uk/), which covers web, iOS, and Android, and the [NHS digital service manual colour guidance](https://service-manual.nhs.uk/design-system/styles/colour). Status is shown with text as well as color. The NHS guidance recommends WCAG 2.2 AA contrast ratios of at least 4.5:1 for small text and 3:1 for large text and interface components.
+The web and mobile screens use the reference form's azure (`#F0FFFF`), antique white (`#FAEBD7`), alice blue (`#F0F8FF`), aquamarine (`#7FFFD4`), and mint green (`#28D69C`) colors. Dark green text and outlines keep small labels and controls readable. The design takes usability cues from the [NHS App design system](https://design-system.nhsapp.service.nhs.uk/), which covers web, iOS, and Android, and the [NHS digital service manual colour guidance](https://service-manual.nhs.uk/design-system/styles/colour). Status is shown with text as well as color. The NHS guidance recommends WCAG 2.2 AA contrast ratios of at least 4.5:1 for small text and 3:1 for large text and interface components.
 
 ## Known limits
 

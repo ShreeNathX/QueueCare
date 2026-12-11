@@ -36,7 +36,7 @@ function BrandMark() {
   return (
     <svg viewBox="0 0 36 36" aria-hidden="true">
       <rect x="2" y="2" width="32" height="32" rx="10" fill="currentColor" />
-      <path d="M11 18h14M18 11v14" stroke="white" strokeWidth="2.4" strokeLinecap="round" />
+      <path d="M11 18h14M18 11v14" stroke="#172620" strokeWidth="2.4" strokeLinecap="round" />
     </svg>
   )
 }

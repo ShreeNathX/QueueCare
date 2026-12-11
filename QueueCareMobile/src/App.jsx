@@ -191,7 +191,7 @@ function App() {
 
         {screen === 'loading' ? (
           <View style={styles.loadingCard}>
-            <ActivityIndicator color={colors.forest} />
+            <ActivityIndicator color={colors.primaryDark} />
             <Text style={styles.loadingText}>Loading your ticket</Text>
           </View>
         ) : screen === 'ticket_error' ? (
@@ -204,7 +204,7 @@ function App() {
               disabled={refreshing}
               style={({ pressed }) => [styles.secondaryButton, pressed && styles.buttonPressed]}
             >
-              {refreshing ? <ActivityIndicator color={colors.forest} /> : <Text style={styles.secondaryButtonText}>Try again</Text>}
+              {refreshing ? <ActivityIndicator color={colors.primaryDark} /> : <Text style={styles.secondaryButtonText}>Try again</Text>}
             </Pressable>
           </View>
         ) : screen === 'ticket' && ticket ? (
@@ -236,7 +236,7 @@ function App() {
               style={({ pressed }) => [styles.secondaryButton, pressed && styles.buttonPressed]}
               disabled={refreshing}
             >
-              {refreshing ? <ActivityIndicator color={colors.forest} /> : <Text style={styles.secondaryButtonText}>Refresh ticket</Text>}
+              {refreshing ? <ActivityIndicator color={colors.primaryDark} /> : <Text style={styles.secondaryButtonText}>Refresh ticket</Text>}
             </Pressable>
             {updatedAt && <Text style={styles.updatedText}>Updated {updatedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Text>}
             {['completed', 'cancelled', 'no_show'].includes(ticket.status) && (
@@ -280,7 +280,7 @@ function App() {
               disabled={busy}
               style={({ pressed }) => [styles.primaryButton, pressed && styles.buttonPressed, busy && styles.disabledButton]}
             >
-              {busy ? <ActivityIndicator color={colors.white} /> : <Text style={styles.primaryButtonText}>Get my ticket</Text>}
+              {busy ? <ActivityIndicator color={colors.ink} /> : <Text style={styles.primaryButtonText}>Get my ticket</Text>}
             </Pressable>
             <Text style={styles.privacyText}>We only ask for your name and service. Do not enter medical details.</Text>
           </View>
@@ -300,29 +300,30 @@ function App() {
 }
 
 const colors = {
-  paper: '#F3F6F6',
-  surface: '#FFFFFF',
-  ink: '#17313F',
-  muted: '#4D6471',
-  forest: '#176B5D',
-  forestDark: '#10534B',
-  line: '#D9E3E7',
-  paleGreen: '#E2F0EC',
+  paper: '#F0FFFF',
+  surface: '#FAEBD7',
+  ink: '#172620',
+  muted: '#345449',
+  primary: '#28D69C',
+  primaryDark: '#0B6346',
+  aqua: '#7FFFD4',
+  line: '#BFD9CD',
+  paleGreen: '#D8F9EC',
   paleRed: '#FCEBE6',
-  white: '#FFFFFF',
+  white: '#F0F8FF',
 }
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.paper },
   page: { flexGrow: 1, width: '100%', maxWidth: 560, alignSelf: 'center', paddingHorizontal: 22, paddingBottom: 30 },
   topbar: { height: 68, flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: colors.line },
-  brandMark: { width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.forest },
-  brandPlus: { color: colors.white, fontSize: 24, fontWeight: '500', lineHeight: 27 },
+  brandMark: { width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primary },
+  brandPlus: { color: colors.ink, fontSize: 24, fontWeight: '500', lineHeight: 27 },
   brandName: { marginLeft: 10, color: colors.ink, fontSize: 17, fontWeight: '700', letterSpacing: -0.3 },
   topbarSpacer: { flex: 1 },
   topbarLabel: { color: colors.muted, fontSize: 10, fontWeight: '700', letterSpacing: 1.2 },
   intro: { paddingTop: 32, paddingBottom: 22 },
-  kicker: { marginBottom: 8, color: colors.forest, fontSize: 10, fontWeight: '700', letterSpacing: 1.4 },
+  kicker: { marginBottom: 8, color: colors.primaryDark, fontSize: 10, fontWeight: '700', letterSpacing: 1.4 },
   heading: { color: colors.ink, fontSize: 31, lineHeight: 38, fontWeight: '700', letterSpacing: -0.8 },
   introText: { marginTop: 9, color: colors.muted, fontSize: 14, lineHeight: 21 },
   formCard: { padding: 20, backgroundColor: colors.surface, borderColor: colors.line, borderWidth: 1, borderRadius: 14 },
@@ -332,11 +333,11 @@ const styles = StyleSheet.create({
   textInput: { height: 48, marginBottom: 21, paddingHorizontal: 13, color: colors.ink, backgroundColor: colors.white, borderColor: colors.line, borderWidth: 1, borderRadius: 8, fontSize: 15 },
   serviceOptions: { gap: 8, marginBottom: 22 },
   serviceOption: { minHeight: 43, justifyContent: 'center', paddingHorizontal: 13, backgroundColor: colors.surface, borderColor: colors.line, borderWidth: 1, borderRadius: 8 },
-  serviceOptionSelected: { backgroundColor: colors.paleGreen, borderColor: colors.forest },
+  serviceOptionSelected: { backgroundColor: colors.aqua, borderColor: colors.primaryDark },
   serviceOptionText: { color: colors.ink, fontSize: 13 },
-  serviceOptionTextSelected: { color: colors.forestDark, fontWeight: '600' },
-  primaryButton: { height: 48, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.forest, borderRadius: 8 },
-  primaryButtonText: { color: colors.white, fontSize: 14, fontWeight: '700' },
+  serviceOptionTextSelected: { color: colors.primaryDark, fontWeight: '600' },
+  primaryButton: { height: 48, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primary, borderRadius: 8 },
+  primaryButtonText: { color: colors.ink, fontSize: 14, fontWeight: '700' },
   disabledButton: { opacity: 0.7 },
   buttonPressed: { opacity: 0.78 },
   privacyText: { marginTop: 14, color: colors.muted, textAlign: 'center', fontSize: 11, lineHeight: 16 },
@@ -344,28 +345,28 @@ const styles = StyleSheet.create({
   ticketTopline: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   ticketLabel: { color: colors.muted, fontSize: 10, fontWeight: '700', letterSpacing: 1.1 },
   liveMark: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  liveDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.forest },
-  liveText: { color: colors.forest, fontSize: 9, fontWeight: '700', letterSpacing: 0.8 },
+  liveDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.primaryDark },
+  liveText: { color: colors.primaryDark, fontSize: 9, fontWeight: '700', letterSpacing: 0.8 },
   ticketCode: { marginTop: 10, color: colors.ink, fontSize: 36, fontWeight: '700', letterSpacing: 1 },
   divider: { height: 1, marginVertical: 18, backgroundColor: colors.line },
   statusTitle: { color: colors.ink, fontSize: 18, fontWeight: '700' },
   statusDetail: { marginTop: 6, color: colors.muted, fontSize: 13, lineHeight: 19 },
   estimateBox: { marginTop: 20, padding: 15, backgroundColor: colors.paleGreen, borderRadius: 9 },
-  estimateCaption: { color: colors.forestDark, fontSize: 9, fontWeight: '700', letterSpacing: 1.1 },
-  estimateValue: { marginTop: 4, color: colors.forestDark, fontSize: 22, fontWeight: '700' },
+  estimateCaption: { color: colors.primaryDark, fontSize: 9, fontWeight: '700', letterSpacing: 1.1 },
+  estimateValue: { marginTop: 4, color: colors.primaryDark, fontSize: 22, fontWeight: '700' },
   estimateNote: { marginTop: 3, color: colors.muted, fontSize: 11 },
   serviceRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: colors.line },
   serviceCaption: { color: colors.muted, fontSize: 10, fontWeight: '700', letterSpacing: 1 },
   serviceValue: { color: colors.ink, fontSize: 13, fontWeight: '600' },
-  secondaryButton: { height: 45, alignItems: 'center', justifyContent: 'center', marginTop: 17, backgroundColor: colors.surface, borderColor: colors.forest, borderWidth: 1, borderRadius: 8 },
-  secondaryButtonText: { color: colors.forestDark, fontSize: 13, fontWeight: '700' },
+  secondaryButton: { height: 45, alignItems: 'center', justifyContent: 'center', marginTop: 17, backgroundColor: colors.white, borderColor: colors.primaryDark, borderWidth: 1, borderRadius: 8 },
+  secondaryButtonText: { color: colors.primaryDark, fontSize: 13, fontWeight: '700' },
   updatedText: { marginTop: 9, color: colors.muted, textAlign: 'center', fontSize: 10 },
   newTicketButton: { alignItems: 'center', marginTop: 18, paddingTop: 16, borderTopWidth: 1, borderTopColor: colors.line },
-  newTicketText: { color: colors.forestDark, fontSize: 13, fontWeight: '700' },
+  newTicketText: { color: colors.primaryDark, fontSize: 13, fontWeight: '700' },
   loadingCard: { minHeight: 140, alignItems: 'center', justifyContent: 'center', gap: 12, backgroundColor: colors.surface, borderColor: colors.line, borderWidth: 1, borderRadius: 14 },
   loadingText: { color: colors.muted, fontSize: 13 },
   errorText: { marginTop: 12, padding: 12, color: '#782F24', backgroundColor: colors.paleRed, borderRadius: 8, fontSize: 12, lineHeight: 18 },
-  helpCard: { marginTop: 17, padding: 16, backgroundColor: '#EAF0F3', borderRadius: 11 },
+  helpCard: { marginTop: 17, padding: 16, backgroundColor: colors.aqua, borderRadius: 11 },
   helpTitle: { color: colors.ink, fontSize: 13, fontWeight: '700' },
   helpText: { marginTop: 5, color: colors.muted, fontSize: 12, lineHeight: 18 },
   footer: { marginTop: 19, color: colors.muted, textAlign: 'center', fontSize: 10, lineHeight: 16 },
