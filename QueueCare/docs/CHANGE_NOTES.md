@@ -2,11 +2,29 @@
 
 ## 2026-12-13
 
+### Responsive queue workflow
+
+- Reworked the staff dashboard styling for desktop, tablet, and phone widths, with touch-sized controls and a compact card layout for the queue on narrow screens.
+- Added queue search by ticket, visitor, or service, plus active-status filters and a one-tap action to call the next waiting visitor.
+- Restricted staff service entry to the same choices patients can select in the mobile app.
+- Showed the last successful dashboard refresh and an interrupted connection state instead of presenting stale data as current.
+- Added a patient-side reconnecting state and a clear note when a ticket may be out of date.
+- Updated the project overview to distinguish a sellable product prototype from a clinic-ready service and list the work needed before real clinic use.
+
+### Production safeguards
+
+- Added production startup checks for private staff credentials, remote datastores, and explicit HTTPS CORS origins.
+- Disabled interactive API documentation in production mode and added security and no-cache headers.
+- Restricted API requests to the configured clinic and ended patient ticket access after the clinic day.
+- Renamed the initial clinic key through a reversible migration while preserving queue records.
+- Added Android release and directly installable APK build profiles.
+- Removed the public guide page and updated project instructions to describe the current hosting limits accurately.
+
 ### Public demo guide
 
 - Added a responsive demo guide at `/demo.html` with staff, patient, and queue update steps, and included it in the deployed image.
 - Linked the guide from the staff website footer and both project readmes.
-- Documented the mobile app API URL and the free preview's limits without exposing the staff token.
+- Documented the mobile app API URL and the free hosting limits without exposing the staff token.
 - Set the patient app's default API URL to the live QueueCare service while keeping local development overrides.
 
 ## 2026-12-12
@@ -45,7 +63,7 @@
 
 - Simplified local startup and shutdown to one Docker Compose command each.
 - Added a Render Blueprint for the web app, PostgreSQL, and Redis-compatible Key Value service.
-- Set the Blueprint to free service plans after the project owner requested a zero-cost deployment. The free plan is documented as a temporary demo, not clinic hosting.
+- Set the Blueprint to free service plans after the project owner requested a zero-cost deployment. Those services are not suitable for clinic hosting.
 - Added deployment and project planning notes with current limits and next steps.
 
 ## Current limits

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 
-const API_BASE = import.meta.env.VITE_API_URL || '/api'
-const CLINIC_ID = 'demo-clinic'
+const API_BASE = (import.meta.env.VITE_API_URL || '/api').replace(/\/$/, '')
+const CLINIC_ID = 'clinic-main'
+const SERVICES = ['General visit', 'Follow-up', 'Prescription pickup']
 
 const statusLabels = {
   waiting: 'Waiting',
@@ -53,15 +54,20 @@ function App() {
   const [staffToken, setStaffToken] = useState('')
   const [tokenInput, setTokenInput] = useState('')
   const [connected, setConnected] = useState(false)
+  const [connectionIssue, setConnectionIssue] = useState(false)
   const [entries, setEntries] = useState([])
   const [nextCursor, setNextCursor] = useState(null)
   const [summary, setSummary] = useState({ waiting_count: 0, in_service_count: 0, average_service_minutes: 10 })
   const [displayName, setDisplayName] = useState('')
   const [service, setService] = useState('General visit')
+  const [searchTerm, setSearchTerm] = useState('')
+  const [statusFilter, setStatusFilter] = useState('all')
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [actionEntryId, setActionEntryId] = useState(null)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [lastUpdated, setLastUpdated] = useState(null)
   const loadedPages = useRef(1)
   const requestInFlight = useRef(false)
 
@@ -91,11 +97,14 @@ function App() {
       loadedPages.current = append ? loadedPages.current + 1 : 1
       updateSummary(result)
       setConnected(true)
+      setConnectionIssue(false)
+      setLastUpdated(new Date())
       setStaffToken(token)
       setTokenInput(token)
       sessionStorage.setItem('queuecareStaffToken', token)
     } catch (requestError) {
       setConnected(false)
+      setConnectionIssue(false)
       if (requestError.status === 401) sessionStorage.removeItem('queuecareStaffToken')
       setError(requestError.message)
     } finally {
@@ -127,6 +136,8 @@ function App() {
       setNextCursor(cursor)
       loadedPages.current = Math.max(1, pagesFetched)
       if (result) updateSummary(result)
+      if (result) setLastUpdated(new Date())
+      setConnectionIssue(false)
     } catch (requestError) {
       setError(requestError.message)
       if (requestError.status === 401) {
@@ -134,6 +145,8 @@ function App() {
         setConnected(false)
         setStaffToken('')
         setTokenInput('')
+      } else {
+        setConnectionIssue(true)
       }
     } finally {
       setLoading(false)
@@ -189,21 +202,35 @@ function App() {
   async function handleStatusChange(entryId, nextStatus) {
     setError('')
     setNotice('')
+    setActionEntryId(entryId)
     try {
       await apiRequest(
         `/queue/${entryId}?clinic_id=${encodeURIComponent(CLINIC_ID)}`,
         staffToken,
         { method: 'PATCH', body: JSON.stringify({ status: nextStatus }) },
       )
+      const entry = entries.find((item) => item.id === entryId)
+      if (entry) setNotice(`${entry.ticket_code} marked ${statusLabels[nextStatus].toLowerCase()}.`)
       await refreshLoadedPages(staffToken)
     } catch (requestError) {
       setError(requestError.message)
+    } finally {
+      setActionEntryId(null)
     }
   }
+
+  const nextWaitingEntry = entries.find((entry) => entry.status === 'waiting')
+  const normalizedSearch = searchTerm.trim().toLowerCase()
+  const visibleEntries = entries.filter((entry) => {
+    const matchesStatus = statusFilter === 'all' || entry.status === statusFilter
+    const searchableText = `${entry.ticket_code} ${entry.display_name} ${entry.service}`.toLowerCase()
+    return matchesStatus && searchableText.includes(normalizedSearch)
+  })
 
   function disconnect() {
     sessionStorage.removeItem('queuecareStaffToken')
     setConnected(false)
+    setConnectionIssue(false)
     setStaffToken('')
     setTokenInput('')
     setEntries([])
@@ -220,9 +247,9 @@ function App() {
           <span>QueueCare</span>
         </a>
         <div className="topbar-right">
-          <span className={`connection-state ${connected ? 'is-connected' : ''}`}>
+          <span className={`connection-state ${connected && !connectionIssue ? 'is-connected' : ''} ${connectionIssue ? 'has-issue' : ''}`}>
             <span className="state-dot" />
-            {connected ? 'Connected' : 'Not connected'}
+            {connected ? (connectionIssue ? 'Reconnecting' : 'Connected') : 'Not connected'}
           </span>
           {connected && <button className="text-button" onClick={disconnect}>Sign out</button>}
         </div>
@@ -306,14 +333,14 @@ function App() {
                   required
                 />
                 <label htmlFor="service-name">Service</label>
-                <input
+                <select
                   id="service-name"
                   value={service}
                   onChange={(event) => setService(event.target.value)}
-                  maxLength={80}
-                  placeholder="For example, general visit"
                   required
-                />
+                >
+                  {SERVICES.map((option) => <option key={option} value={option}>{option}</option>)}
+                </select>
                 <button className="button button-primary add-button" type="submit" disabled={saving}>
                   {saving ? 'Adding visitor' : 'Add visitor'}
                 </button>
@@ -327,7 +354,39 @@ function App() {
                   <p className="eyebrow">LIVE LIST</p>
                   <h2 id="queue-title">Today’s queue</h2>
                 </div>
-                <span className="queue-date">Local today</span>
+                <div className="queue-heading-actions">
+                  <span className="queue-date">Clinic local time</span>
+                  <button
+                    className="button button-primary call-next-button"
+                    type="button"
+                    onClick={() => nextWaitingEntry && handleStatusChange(nextWaitingEntry.id, 'called')}
+                    disabled={!nextWaitingEntry || loading || actionEntryId !== null}
+                    title={nextWaitingEntry ? `Call ${nextWaitingEntry.display_name}` : 'No visitors are waiting'}
+                  >
+                    {actionEntryId === nextWaitingEntry?.id ? 'Calling…' : 'Call next'}
+                  </button>
+                </div>
+              </div>
+              <div className="queue-tools">
+                <label className="search-field">
+                  <span className="visually-hidden">Search tickets by name, service, or ticket number</span>
+                  <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.7" cy="8.7" r="5.7" /><path d="m13 13 4 4" /></svg>
+                  <input
+                    type="search"
+                    value={searchTerm}
+                    onChange={(event) => setSearchTerm(event.target.value)}
+                    placeholder="Search name or ticket"
+                  />
+                </label>
+                <label className="filter-field">
+                  <span>Show</span>
+                  <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
+                    <option value="all">All active</option>
+                    <option value="waiting">Waiting</option>
+                    <option value="called">Called</option>
+                    <option value="in_service">In service</option>
+                  </select>
+                </label>
               </div>
               <div className="queue-table-wrap">
                 <table>
@@ -341,30 +400,30 @@ function App() {
                     </tr>
                   </thead>
                   <tbody>
-                    {entries.map((entry) => (
+                    {visibleEntries.map((entry) => (
                       <tr key={entry.id}>
-                        <td><span className="ticket-code">{entry.ticket_code}</span></td>
-                        <td>
+                        <td data-label="Ticket"><span className="ticket-code">{entry.ticket_code}</span></td>
+                        <td data-label="Visitor">
                           <span className="visitor-name">{entry.display_name}</span>
                           <span className="service-name">{entry.service}</span>
                         </td>
-                        <td>{entry.eta_minutes === null ? 'Not available' : `${entry.eta_minutes} min`}</td>
-                        <td><span className={`status-pill status-${entry.status}`}>{statusLabels[entry.status]}</span></td>
-                        <td className="actions-cell">
+                        <td data-label="Wait estimate">{entry.eta_minutes === null ? 'Not available' : `${entry.eta_minutes} min`}</td>
+                        <td data-label="Status"><span className={`status-pill status-${entry.status}`}>{statusLabels[entry.status]}</span></td>
+                        <td className="actions-cell" data-label="Actions">
                           {entry.status === 'waiting' && (
                             <>
-                              <button className="small-action" onClick={() => handleStatusChange(entry.id, 'called')}>Call</button>
-                              <button className="small-action muted-action" onClick={() => handleStatusChange(entry.id, 'cancelled')}>Cancel</button>
+                              <button className="small-action" disabled={actionEntryId !== null} onClick={() => handleStatusChange(entry.id, 'called')}>Call</button>
+                              <button className="small-action muted-action" disabled={actionEntryId !== null} onClick={() => handleStatusChange(entry.id, 'cancelled')}>Cancel</button>
                             </>
                           )}
                           {entry.status === 'called' && (
                             <>
-                              <button className="small-action" onClick={() => handleStatusChange(entry.id, 'in_service')}>Start</button>
-                              <button className="small-action muted-action" onClick={() => handleStatusChange(entry.id, 'no_show')}>No-show</button>
+                              <button className="small-action" disabled={actionEntryId !== null} onClick={() => handleStatusChange(entry.id, 'in_service')}>Start</button>
+                              <button className="small-action muted-action" disabled={actionEntryId !== null} onClick={() => handleStatusChange(entry.id, 'no_show')}>No-show</button>
                             </>
                           )}
                           {entry.status === 'in_service' && (
-                            <button className="small-action" onClick={() => handleStatusChange(entry.id, 'completed')}>Complete</button>
+                            <button className="small-action" disabled={actionEntryId !== null} onClick={() => handleStatusChange(entry.id, 'completed')}>Complete</button>
                           )}
                         </td>
                       </tr>
@@ -378,6 +437,16 @@ function App() {
                     <p>New visitors will appear here after they are added.</p>
                   </div>
                 )}
+                {entries.length > 0 && visibleEntries.length === 0 && (
+                  <div className="empty-state compact-empty-state">
+                    <h3>No matching visitors</h3>
+                    <p>Try another name, ticket number, or status filter.</p>
+                  </div>
+                )}
+              </div>
+              <div className="queue-footline" aria-live="polite">
+                <span>{visibleEntries.length} {visibleEntries.length === 1 ? 'visitor' : 'visitors'} shown</span>
+                <span>{connectionIssue ? 'Connection interrupted' : lastUpdated ? `Updated ${lastUpdated.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : 'Waiting for first update'}</span>
               </div>
               {nextCursor && (
                 <div className="load-more-row">
@@ -393,8 +462,7 @@ function App() {
 
       {error && <div className="error-banner" role="alert">{error}</div>}
       <footer className="footer-note">
-        <span>QueueCare uses approximate wait estimates. Staff should confirm timing with each visitor.</span>
-        <a href="/demo.html">View demo steps</a>
+        <span>Wait times are estimates. Confirm timing with visitors. Do not record medical details in QueueCare.</span>
       </footer>
     </main>
   )

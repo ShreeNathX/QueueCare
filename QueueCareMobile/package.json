@@ -1,12 +1,14 @@
 {
   "name": "queuecare-patient",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "main": "index.js",
   "scripts": {
     "start": "expo start",
     "android": "expo start --android",
-    "ios": "expo start --ios"
+    "ios": "expo start --ios",
+    "build:android": "npx eas-cli build --platform android --profile production",
+    "build:android:apk": "npx eas-cli build --platform android --profile installable"
   },
   "dependencies": {
     "expo": "58.1.2",

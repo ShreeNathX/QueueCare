@@ -23,7 +23,7 @@ Help a small clinic reduce uncertainty around walk-in waits. Staff manage one qu
 7. Wait estimates use queue position and the average duration of the 50 most recent completed visits, with a 10-minute default before history exists.
 8. The staff queue shows active waiting, called, and in-service tickets. Pages are bounded to at most 100 entries and support cursor pagination.
 9. Stale waiting and called tickets are marked no-show after the clinic's operating day ends. Unfinished in-service tickets are closed as cancelled.
-10. The clinic operating day uses a configured IANA timezone. The demo clinic defaults to `Asia/Kolkata`.
+10. The clinic operating day uses a configured IANA timezone. The configured clinic defaults to `Asia/Kolkata`.
 
 ### Quality and security
 
@@ -58,6 +58,7 @@ Help a small clinic reduce uncertainty around walk-in waits. Staff manage one qu
 - PostgreSQL as the source of truth and Redis for shared check-in limits.
 - Separate Expo and React Native patient app.
 - Local Compose stack and a Render Blueprint.
+- Production-mode API configuration checks, disabled API schema routes, privacy-oriented response headers, and a single-clinic access boundary.
 - Interface color and accessibility notes based on the NHS design guidance below.
 
 ### Next product steps
@@ -99,9 +100,9 @@ The web and mobile screens use the reference form's azure (`#F0FFFF`), antique w
 
 ## Known limits
 
-- The shared staff token is for the portfolio pilot. A generated token does not replace individual accounts.
-- The current deployment manifest uses a single demo clinic and one timezone setting. Multi-clinic use needs separate configuration and data access checks.
+- The shared staff token is a deployment shortcut. A generated token does not replace individual accounts.
+- The current deployment manifest uses a single configured clinic and timezone. Multi-clinic use needs separate accounts, roles, and verified data access boundaries.
 - Wait estimates are approximate and may change while a patient is waiting.
 - The patient app uses polling, not push notifications or a real-time socket.
 - The 100-user and 300 ms targets are not verified.
-- The Render Blueprint uses free resources for a temporary portfolio preview. Free web instances sleep, free Key Value loses data on restart, and free PostgreSQL expires after 30 days without backups. Do not use this deployment for clinic records.
+- The Render Blueprint uses free resources. Free web instances sleep, free Key Value loses data on restart, and free PostgreSQL expires after 30 days without managed backups. Do not use this deployment for clinic records.

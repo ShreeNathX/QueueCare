@@ -13,7 +13,7 @@ import {
 import * as SecureStore from 'expo-secure-store'
 
 const API_BASE = (process.env.EXPO_PUBLIC_API_URL || 'https://queuecare-f8de.onrender.com/api').replace(/\/$/, '')
-const CLINIC_ID = 'demo-clinic'
+const CLINIC_ID = 'clinic-main'
 const TOKEN_KEY = 'queuecare.patient.ticket-token'
 const SERVICES = ['General visit', 'Follow-up', 'Prescription pickup']
 
@@ -64,6 +64,7 @@ function App() {
   const [ticketToken, setTicketToken] = useState('')
   const [busy, setBusy] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
+  const [connectionIssue, setConnectionIssue] = useState(false)
   const [error, setError] = useState('')
   const [updatedAt, setUpdatedAt] = useState(null)
 
@@ -76,6 +77,7 @@ function App() {
       })
       setTicket(result)
       setUpdatedAt(new Date())
+      setConnectionIssue(false)
       setError('')
       setScreen('ticket')
     } catch (requestError) {
@@ -90,8 +92,11 @@ function App() {
         setScreen('checkin')
         setError('This ticket is no longer available. Start a new check-in.')
       } else if (!quiet) {
+        setConnectionIssue(true)
         setError(requestError.message)
         if (screen === 'loading') setScreen('ticket_error')
+      } else {
+        setConnectionIssue(true)
       }
     } finally {
       if (!quiet) setRefreshing(false)
@@ -145,6 +150,7 @@ function App() {
         created_at: result.created_at,
       })
       setUpdatedAt(new Date())
+      setConnectionIssue(false)
       setScreen('ticket')
       try {
         await SecureStore.setItemAsync(TOKEN_KEY, result.access_token)
@@ -159,7 +165,11 @@ function App() {
   }
 
   async function startNewTicket() {
-    await SecureStore.deleteItemAsync(TOKEN_KEY)
+    try {
+      await SecureStore.deleteItemAsync(TOKEN_KEY)
+    } catch {
+      // A later ticket can replace the saved value if secure storage is temporarily unavailable.
+    }
     setTicketToken('')
     setTicket(null)
     setName('')
@@ -211,12 +221,23 @@ function App() {
           <View style={styles.ticketCard}>
             <View style={styles.ticketTopline}>
               <Text style={styles.ticketLabel}>TODAY’S TICKET</Text>
-              <View style={styles.liveMark}><View style={styles.liveDot} /><Text style={styles.liveText}>LIVE</Text></View>
+              <View
+                accessibilityLabel={connectionIssue ? 'Connection interrupted; retrying' : 'Live ticket updates'}
+                style={[styles.liveMark, connectionIssue && styles.liveMarkOffline]}
+              >
+                <View style={[styles.liveDot, connectionIssue && styles.liveDotOffline]} />
+                <Text style={[styles.liveText, connectionIssue && styles.liveTextOffline]}>{connectionIssue ? 'RETRYING' : 'LIVE'}</Text>
+              </View>
             </View>
             <Text style={styles.ticketCode}>{ticket.ticket_code}</Text>
             <View style={styles.divider} />
             <Text style={styles.statusTitle}>{statusInfo?.title || 'Ticket status'}</Text>
             <Text style={styles.statusDetail}>{statusInfo?.detail || ''}</Text>
+            {connectionIssue && (
+              <Text style={styles.connectionNote}>
+                Connection interrupted. Your ticket may have changed; check with reception if you need an update.
+              </Text>
+            )}
             {ticket.status === 'waiting' && (
               <View style={styles.estimateBox}>
                 <Text style={styles.estimateCaption}>ESTIMATED WAIT</Text>
@@ -282,7 +303,9 @@ function App() {
             >
               {busy ? <ActivityIndicator color={colors.ink} /> : <Text style={styles.primaryButtonText}>Get my ticket</Text>}
             </Pressable>
-            <Text style={styles.privacyText}>We only ask for your name and service. Do not enter medical details.</Text>
+            <Text style={styles.privacyText}>
+              Your clinic uses your name and selected service to manage the queue. Ticket access ends after the clinic day. Do not enter medical details.
+            </Text>
           </View>
         )}
 
@@ -347,10 +370,14 @@ const styles = StyleSheet.create({
   liveMark: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   liveDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.primaryDark },
   liveText: { color: colors.primaryDark, fontSize: 9, fontWeight: '700', letterSpacing: 0.8 },
+  liveMarkOffline: { paddingHorizontal: 7, paddingVertical: 5, backgroundColor: colors.paleRed, borderRadius: 6 },
+  liveDotOffline: { backgroundColor: '#782F24' },
+  liveTextOffline: { color: '#782F24' },
   ticketCode: { marginTop: 10, color: colors.ink, fontSize: 36, fontWeight: '700', letterSpacing: 1 },
   divider: { height: 1, marginVertical: 18, backgroundColor: colors.line },
   statusTitle: { color: colors.ink, fontSize: 18, fontWeight: '700' },
   statusDetail: { marginTop: 6, color: colors.muted, fontSize: 13, lineHeight: 19 },
+  connectionNote: { marginTop: 13, padding: 10, color: '#782F24', backgroundColor: colors.paleRed, borderRadius: 8, fontSize: 11, lineHeight: 16 },
   estimateBox: { marginTop: 20, padding: 15, backgroundColor: colors.paleGreen, borderRadius: 9 },
   estimateCaption: { color: colors.primaryDark, fontSize: 9, fontWeight: '700', letterSpacing: 1.1 },
   estimateValue: { marginTop: 4, color: colors.primaryDark, fontSize: 22, fontWeight: '700' },

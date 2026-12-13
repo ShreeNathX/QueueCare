@@ -1,14 +1,15 @@
 # QueueCare
 
-QueueCare is a clinic queue demo. Staff manage a walk-in queue on the web. Patients check in from a phone and see only their own ticket. Both apps use the same API and database.
+QueueCare helps a clinic manage its walk-in queue. Staff use the website, while patients check in from a phone and follow their own ticket. Both apps use the same API and database.
 
-## Try the demo
+The staff dashboard supports queue search, status filters, one-tap calling of the next waiting visitor, and visit status updates. Its queue changes to compact visitor cards on small screens. The patient app stores a private ticket token in device secure storage and shows when ticket updates cannot reach the service.
 
-- [Open QueueCare](https://queuecare-f8de.onrender.com)
-- [Open the demo guide](https://queuecare-f8de.onrender.com/demo.html)
-- [Check service readiness](https://queuecare-f8de.onrender.com/health/ready)
+## Open QueueCare
 
-The staff dashboard asks for a private `STAFF_API_TOKEN`. Find it in the QueueCare web service's Environment page in Render. Do not publish or share that token.
+- [Open the website](https://queuecare-f8de.onrender.com)
+- [Check service status](https://queuecare-f8de.onrender.com/health/ready)
+
+Staff access uses a private `STAFF_API_TOKEN` configured in Render. Never publish or share that token.
 
 ## Project folders
 
@@ -25,10 +26,10 @@ docker compose up --build -d
 
 For patient app setup, use the instructions in [`QueueCare/README.md`](QueueCare/README.md).
 
-To run the patient app on a phone, install Expo Go, open `QueueCareMobile`, run `npm install` and `npx expo start`, then scan the QR code. The app connects to the live API by default.
-
 ## Stack
 
 React, FastAPI, PostgreSQL, Redis, Docker Compose, Expo, and React Native.
 
-This is a free portfolio preview. Use synthetic visitor details only. The free database expires after 30 days, and the service may take time to wake after inactivity.
+The hosted services use Render's free plan. They are for evaluation and must not store real patient information. Render says its free services are not for production, free databases expire after 30 days, and free databases do not have managed backups. See [Render's free service limits](https://render.com/docs/free).
+
+Before selling this as a hosted clinic service, replace the shared staff token with individual accounts and clinic roles, add an audit trail and retention controls, move to durable monitored hosting with backups, and complete privacy, security, accessibility, and clinic workflow reviews. The current deployment is a product prototype, not a clinical record system.

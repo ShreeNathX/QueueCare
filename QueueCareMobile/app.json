@@ -2,13 +2,18 @@
   "expo": {
     "name": "QueueCare Patient",
     "slug": "queuecare-patient",
-    "version": "0.1.0",
+    "version": "1.0.0",
+    "icon": "./assets/icon.png",
     "scheme": "queuecare",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "plugins": ["expo-secure-store"],
     "android": {
-      "package": "com.queuecare.patient"
+      "package": "com.queuecare.patient",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#143C33"
+      }
     },
     "ios": {
       "bundleIdentifier": "com.queuecare.patient"

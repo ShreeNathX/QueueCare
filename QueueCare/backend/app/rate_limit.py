@@ -1,12 +1,13 @@
-from fastapi import HTTPException, Query, Request, status
+from fastapi import Depends, HTTPException, Request, status
 from redis.asyncio import Redis
 
 from app.config import settings
+from app.tenancy import require_configured_clinic_id
 
 
 async def limit_patient_checkins(
     request: Request,
-    clinic_id: str = Query(default=settings.default_clinic_id, min_length=1, max_length=80),
+    clinic_id: str = Depends(require_configured_clinic_id),
 ) -> None:
     redis: Redis = request.app.state.redis
     client_ip = request.client.host if request.client else "unknown"

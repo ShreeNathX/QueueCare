@@ -25,6 +25,7 @@ from app.schemas import (
     QueueStatusUpdate,
 )
 from app.security import require_staff_token
+from app.tenancy import require_configured_clinic_id
 
 
 @asynccontextmanager
@@ -38,7 +39,15 @@ async def lifespan(application: FastAPI):
         await redis.aclose()
 
 
-app = FastAPI(title="QueueCare API", version="0.2.0", lifespan=lifespan)
+is_production = settings.app_env == "production"
+app = FastAPI(
+    title="QueueCare API",
+    version="0.2.0",
+    lifespan=lifespan,
+    docs_url=None if is_production else "/docs",
+    redoc_url=None if is_production else "/redoc",
+    openapi_url=None if is_production else "/openapi.json",
+)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.allowed_origins,
@@ -46,6 +55,20 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PATCH"],
     allow_headers=["Content-Type", "X-Staff-Token", "X-Ticket-Token"],
 )
+
+
+@app.middleware("http")
+async def add_security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+    if request.url.scheme == "https":
+        response.headers.setdefault("Strict-Transport-Security", "max-age=15552000")
+    if request.url.path.startswith("/api/"):
+        response.headers.setdefault("Cache-Control", "no-store")
+    return response
 
 
 def utc_day_bounds() -> tuple[datetime, datetime]:
@@ -167,7 +190,7 @@ async def readiness(request: Request, session: Session = Depends(get_session)) -
 
 @app.get("/api/queue", response_model=QueueResponse, dependencies=[Depends(require_staff_token)])
 def get_queue(
-    clinic_id: str = Query(default=settings.default_clinic_id, min_length=1, max_length=80),
+    clinic_id: str = Depends(require_configured_clinic_id),
     limit: int = Query(default=50, ge=1, le=100),
     after_id: int | None = Query(default=None, ge=1),
     session: Session = Depends(get_session),
@@ -228,7 +251,7 @@ def get_queue(
 )
 def create_queue_entry(
     entry_data: QueueEntryCreate,
-    clinic_id: str = Query(default=settings.default_clinic_id, min_length=1, max_length=80),
+    clinic_id: str = Depends(require_configured_clinic_id),
     session: Session = Depends(get_session),
 ) -> QueueEntryRead:
     display_name = entry_data.display_name.strip()
@@ -259,7 +282,7 @@ def create_queue_entry(
 def update_queue_status(
     entry_id: int,
     update_data: QueueStatusUpdate,
-    clinic_id: str = Query(default=settings.default_clinic_id, min_length=1, max_length=80),
+    clinic_id: str = Depends(require_configured_clinic_id),
     session: Session = Depends(get_session),
 ) -> QueueEntryRead:
     entry = session.scalar(
@@ -314,7 +337,7 @@ def update_queue_status(
 )
 def patient_check_in(
     entry_data: QueueEntryCreate,
-    clinic_id: str = Query(default=settings.default_clinic_id, min_length=1, max_length=80),
+    clinic_id: str = Depends(require_configured_clinic_id),
     session: Session = Depends(get_session),
 ) -> PatientCheckInResponse:
     display_name = entry_data.display_name.strip()
@@ -367,6 +390,8 @@ def get_patient_ticket(
         raise HTTPException(status_code=404, detail="Ticket was not found.")
 
     day_start, day_end = utc_day_bounds()
+    if entry.created_at < day_start:
+        raise HTTPException(status_code=404, detail="Ticket was not found.")
     expire_stale_entries(session, entry.clinic_id, day_start)
     session.refresh(entry)
     status_counts = current_status_counts(session, entry.clinic_id, day_start, day_end)

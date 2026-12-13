@@ -32,7 +32,7 @@ services:
       DATABASE_URL: postgresql+psycopg://queuecare:queuecare@db:5432/queuecare
       REDIS_URL: redis://redis:6379/0
       CORS_ORIGINS: http://localhost:5173,http://127.0.0.1:5173
-      DEFAULT_CLINIC_ID: demo-clinic
+      DEFAULT_CLINIC_ID: clinic-main
       CLINIC_TIMEZONE: Asia/Kolkata
       PORT: 8000
     ports:
