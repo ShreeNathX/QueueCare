@@ -230,6 +230,26 @@ function App() {
     }
   }
 
+  async function handleCallNext() {
+    if (!clinicConfig) return
+    setError('')
+    setNotice('')
+    setActionEntryId('next')
+    try {
+      const result = await apiRequest(
+        `/queue/call-next?clinic_id=${encodeURIComponent(clinicConfig.clinic_id)}`,
+        staffToken,
+        { method: 'POST' },
+      )
+      setNotice(`${result.ticket_code} called next.`)
+      await refreshLoadedPages(staffToken)
+    } catch (requestError) {
+      setError(requestError.message)
+    } finally {
+      setActionEntryId(null)
+    }
+  }
+
   async function handleStatusChange(entryId, nextStatus) {
     setError('')
     setNotice('')
@@ -250,7 +270,6 @@ function App() {
     }
   }
 
-  const nextWaitingEntry = entries.find((entry) => entry.status === 'waiting')
   const normalizedSearch = searchTerm.trim().toLowerCase()
   const visibleEntries = entries.filter((entry) => {
     const matchesStatus = statusFilter === 'all' || entry.status === statusFilter
@@ -391,11 +410,11 @@ function App() {
                   <button
                     className="button button-primary call-next-button"
                     type="button"
-                    onClick={() => nextWaitingEntry && handleStatusChange(nextWaitingEntry.id, 'called')}
-                    disabled={!nextWaitingEntry || loading || actionEntryId !== null}
-                    title={nextWaitingEntry ? `Call ${nextWaitingEntry.display_name}` : 'No visitors are waiting'}
+                    onClick={handleCallNext}
+                    disabled={loading || actionEntryId !== null}
+                    title="Call the earliest waiting visitor"
                   >
-                    {actionEntryId === nextWaitingEntry?.id ? 'Calling…' : 'Call next'}
+                    {actionEntryId === 'next' ? 'Calling…' : 'Call next'}
                   </button>
                 </div>
               </div>

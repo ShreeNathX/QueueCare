@@ -11,6 +11,8 @@ This guide prepares the QueueCare website, API, and patient app for transfer to 
 
 The website, API, and patient app share their clinic name, clinic ID, and service options through the public `GET /api/config` endpoint. Configure these values on the API rather than editing them separately in both clients.
 
+Patient devices and staff browsers connect to the same API and PostgreSQL database. PostgreSQL assigns each check-in a distinct ticket ID; Redis shares the check-in rate limit across API workers. The staff `Call next` endpoint locks the earliest waiting row and skips rows already claimed by another staff request. `WEB_CONCURRENCY` and the per-worker connection pool bound parallel database work. These settings have not been load-tested and do not guarantee a specific concurrent-user capacity.
+
 ## Local setup
 
 Requirements: Docker Desktop, Node.js 22.13 or newer, and Expo Go for mobile preview.
@@ -56,6 +58,8 @@ Set these values in the API environment before deployment:
 | `DATABASE_URL` | PostgreSQL connection string. |
 | `REDIS_URL` | Redis-compatible connection string for shared check-in limits. |
 | `CORS_ORIGINS` | Comma-separated HTTPS website origins in production. |
+| `WEB_CONCURRENCY` | Number of API worker processes per instance. Defaults to 2. |
+| `DB_POOL_SIZE` / `DB_MAX_OVERFLOW` | Database connections available per worker; include these in the total capacity budget. |
 
 The clients read the clinic name, clinic ID, and service choices from `/api/config`. The Render Blueprint contains example values that the buyer must replace for their own installation.
 
@@ -72,6 +76,7 @@ Third-party libraries are listed in the package manifests and backend requiremen
 - Staff access still uses one shared token. It does not provide individual accounts, roles, or account recovery.
 - Each deployment is configured for one clinic. It is not a multi-clinic SaaS product.
 - There is no audit trail, configurable retention job, appointment booking, or push notification service.
+- Concurrent capacity has not been load-tested. The worker and connection-pool settings provide bounded parallel request handling, not a measured user-capacity guarantee.
 - The checked-in Render Blueprint uses free resources. Free resources are for evaluation and must use synthetic records only.
 - The project has not completed a security, privacy, accessibility, clinical workflow, backup restoration, or load review.
 - Do not enter medical details or use the hosted preview for real patient information.

@@ -340,6 +340,47 @@ def update_queue_status(
 
 
 @app.post(
+    "/api/queue/call-next",
+    response_model=QueueEntryRead,
+    dependencies=[Depends(require_staff_token)],
+)
+def call_next_waiting_entry(
+    clinic_id: str = Depends(require_configured_clinic_id),
+    session: Session = Depends(get_session),
+) -> QueueEntryRead:
+    day_start, day_end = utc_day_bounds()
+    expire_stale_entries(session, clinic_id, day_start)
+    entry = session.scalar(
+        select(QueueEntry)
+        .where(
+            QueueEntry.clinic_id == clinic_id,
+            QueueEntry.status == "waiting",
+            QueueEntry.created_at >= day_start,
+            QueueEntry.created_at < day_end,
+        )
+        .order_by(QueueEntry.created_at, QueueEntry.id)
+        .limit(1)
+        .with_for_update(skip_locked=True)
+    )
+    if entry is None:
+        raise HTTPException(status_code=409, detail="There are no visitors waiting to be called.")
+
+    entry.status = "called"
+    entry.called_at = datetime.now(timezone.utc)
+    session.commit()
+    session.refresh(entry)
+    return QueueEntryRead(
+        id=entry.id,
+        ticket_code=f"Q-{entry.id:05d}",
+        display_name=entry.display_name,
+        service=entry.service,
+        status=entry.status,
+        created_at=entry.created_at,
+        eta_minutes=0,
+    )
+
+
+@app.post(
     "/api/patient/check-in",
     response_model=PatientCheckInResponse,
     status_code=status.HTTP_201_CREATED,

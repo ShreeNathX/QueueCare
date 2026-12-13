@@ -47,6 +47,7 @@ Help a small clinic reduce uncertainty around walk-in waits. Staff manage one qu
 | GET | `/api/config` | Read the configured clinic name, ID, and service choices | Public configuration only |
 | GET | `/api/queue` | Read a bounded page of active tickets and a queue summary | Staff token |
 | POST | `/api/queue` | Add a visitor from the staff dashboard | Staff token |
+| POST | `/api/queue/call-next` | Atomically call the earliest waiting visitor, even when multiple staff desks act at once | Staff token |
 | PATCH | `/api/queue/{entry_id}` | Advance a ticket status | Staff token |
 | POST | `/api/patient/check-in` | Create a patient ticket | Public, rate limited |
 | GET | `/api/patient/ticket` | Read one ticket using its private token | Patient token |
@@ -75,13 +76,13 @@ Help a small clinic reduce uncertainty around walk-in waits. Staff manage one qu
 
 ## Capacity and scale design
 
-The starter includes the basics that keep work bounded: short API requests, cursor-based pages, database indexes, Redis-backed limits, and a stateless app container. It has not been load tested. A first staging target is 100 concurrent users and p95 below 300 ms for common reads. These are planning goals, not measured results.
+The starter includes the basics that keep work bounded: short API requests, cursor-based pages, database indexes, Redis-backed limits, multiple Uvicorn workers, and a stateless app container. The call-next operation uses a database row lock with `SKIP LOCKED` so concurrent staff requests claim separate tickets. It has not been load tested. A first staging target is 100 concurrent users and p95 below 300 ms for common reads. These are planning goals, not measured results.
 
 The next scale steps are:
 
 1. Serve the website as static assets through a CDN when traffic justifies splitting it from the API.
 2. Run multiple stateless API instances behind Render's load balancer.
-3. Keep each API worker's database pool within a total connection budget. Use a managed PostgreSQL pooler as replicas increase.
+3. Keep the database connection budget bounded by `(pool size + overflow) × workers × API instances`. Use a managed PostgreSQL pooler as replicas increase.
 4. Keep Redis for shared rate limits. Add cache entries only after measurements show repeat reads are a bottleneck.
 5. Move messages and other slow work to a job queue.
 6. Add structured logs, request IDs, error monitoring, database pool metrics, backups, alerts, and restore drills.

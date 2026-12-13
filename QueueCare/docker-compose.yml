@@ -34,6 +34,8 @@ services:
       CORS_ORIGINS: http://localhost:5173,http://127.0.0.1:5173
       DEFAULT_CLINIC_ID: clinic-main
       CLINIC_TIMEZONE: Asia/Kolkata
+      DB_POOL_SIZE: 3
+      DB_MAX_OVERFLOW: 2
       PORT: 8000
     ports:
       - "8000:8000"

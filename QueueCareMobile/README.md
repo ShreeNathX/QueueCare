@@ -1,6 +1,6 @@
 # QueueCare Patient
 
-The patient app uses the same QueueCare API as the staff website. A patient can join the queue, save a private ticket on their device, and see status and wait estimates as staff update the dashboard.
+The patient app uses the same QueueCare API and PostgreSQL database as the staff website. Multiple patient devices can check in at the same time; each receives its own private ticket token, and staff changes appear when the app refreshes.
 
 ## Run locally
 

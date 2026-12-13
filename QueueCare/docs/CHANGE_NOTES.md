@@ -2,6 +2,12 @@
 
 ## 2026-12-13
 
+### Concurrent queue operations
+
+- Added a staff API action that claims the earliest waiting ticket under a PostgreSQL row lock with `SKIP LOCKED`, so concurrent front desks can call different visitors without selecting the same ticket.
+- Configured multiple Uvicorn workers and explicit per-worker database pool settings for simultaneous API requests.
+- Documented the total database connection budget and kept the concurrent-user capacity target explicitly unmeasured.
+
 ### Exclusive source-sale preparation
 
 - Added a buyer handoff guide for the website, API, and patient app, including setup, deployment inputs, release profiles, and scope boundaries for an exclusive transfer.

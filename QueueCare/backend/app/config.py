@@ -18,6 +18,7 @@ class Settings(BaseSettings):
     clinic_timezone: str = Field(default="Asia/Kolkata", min_length=1, max_length=80)
     db_pool_size: int = Field(default=5, gt=0)
     db_max_overflow: int = Field(default=5, ge=0)
+    web_concurrency: int = Field(default=2, ge=1, le=8)
     checkin_rate_limit: int = Field(default=120, gt=0)
     checkin_rate_window_seconds: int = Field(default=60, gt=0)
 

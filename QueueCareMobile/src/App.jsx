@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   ActivityIndicator,
   Pressable,
@@ -72,6 +72,8 @@ function App() {
   const [connectionIssue, setConnectionIssue] = useState(false)
   const [error, setError] = useState('')
   const [updatedAt, setUpdatedAt] = useState(null)
+  const ticketRefreshInFlight = useRef(false)
+  const checkInInFlight = useRef(false)
 
   useEffect(() => {
     let active = true
@@ -93,7 +95,8 @@ function App() {
   }, [configAttempt])
 
   async function refreshTicket(token = ticketToken, quiet = false) {
-    if (!token) return
+    if (!token || ticketRefreshInFlight.current) return
+    ticketRefreshInFlight.current = true
     if (!quiet) setRefreshing(true)
     try {
       const result = await requestJson('/patient/ticket', {
@@ -123,6 +126,7 @@ function App() {
         setConnectionIssue(true)
       }
     } finally {
+      ticketRefreshInFlight.current = false
       if (!quiet) setRefreshing(false)
     }
   }
@@ -151,6 +155,7 @@ function App() {
   }, [screen, ticketToken])
 
   async function joinQueue() {
+    if (checkInInFlight.current) return
     if (!clinicConfig || !service) {
       setError('Clinic services are not available yet. Retry the clinic setup request.')
       return
@@ -161,6 +166,7 @@ function App() {
       return
     }
 
+    checkInInFlight.current = true
     setBusy(true)
     setError('')
     try {
@@ -188,6 +194,7 @@ function App() {
     } catch (requestError) {
       setError(requestError.message)
     } finally {
+      checkInInFlight.current = false
       setBusy(false)
     }
   }
