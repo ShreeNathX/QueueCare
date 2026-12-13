@@ -4,6 +4,7 @@ WORKDIR /web
 COPY frontend/package.json ./
 RUN npm install --no-audit --no-fund
 COPY frontend/index.html frontend/vite.config.js ./
+COPY frontend/public ./public
 COPY frontend/src ./src
 ARG VITE_API_URL=/api
 ENV VITE_API_URL=$VITE_API_URL

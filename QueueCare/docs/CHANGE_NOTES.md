@@ -4,7 +4,7 @@
 
 ### Public demo guide
 
-- Added a responsive demo guide at `/demo.html` with staff, patient, and queue update steps.
+- Added a responsive demo guide at `/demo.html` with staff, patient, and queue update steps, and included it in the deployed image.
 - Linked the guide from the staff website footer and both project readmes.
 - Documented the mobile app API URL and the free preview's limits without exposing the staff token.
 
