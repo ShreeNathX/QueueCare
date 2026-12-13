@@ -2,6 +2,12 @@
 
 QueueCare helps a small clinic keep its walk-in line clear. Staff manage the queue in a web dashboard. Patients check in from a mobile app and keep a private ticket on their phone. Both apps read and update the same API and database.
 
+## Demo
+
+- [Open the live staff website](https://queuecare-f8de.onrender.com)
+- [Follow the public demo guide](https://queuecare-f8de.onrender.com/demo.html)
+- [Check API and database readiness](https://queuecare-f8de.onrender.com/health/ready)
+
 ## Project folders
 
 - `QueueCare/` contains the FastAPI backend, staff website, Docker setup, and project notes.

@@ -393,7 +393,8 @@ function App() {
 
       {error && <div className="error-banner" role="alert">{error}</div>}
       <footer className="footer-note">
-        QueueCare uses approximate wait estimates. Staff should confirm timing with each visitor.
+        <span>QueueCare uses approximate wait estimates. Staff should confirm timing with each visitor.</span>
+        <a href="/demo.html">View demo steps</a>
       </footer>
     </main>
   )

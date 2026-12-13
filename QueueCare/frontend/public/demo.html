@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f0ffff" />
+    <meta name="description" content="A short guide to trying the QueueCare clinic queue demo." />
+    <title>QueueCare | Demo guide</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font-family: 'Segoe UI', Arial, sans-serif;
+        color: #172620;
+        background: #f0ffff;
+        font-synthesis: none;
+        text-rendering: optimizeLegibility;
+        -webkit-font-smoothing: antialiased;
+        --ink: #172620;
+        --muted: #345449;
+        --line: #bfd9cd;
+        --mint: #28d69c;
+        --forest: #0b6346;
+        --aqua: #7fffd4;
+        --paper: #f0ffff;
+        --surface: #faebd7;
+        --ice: #f0f8ff;
+      }
+
+      * { box-sizing: border-box; }
+      body { margin: 0; min-width: 320px; }
+      a:focus-visible { outline: 3px solid #101713; outline-offset: 3px; }
+      .page { width: min(900px, calc(100% - 36px)); margin: 0 auto; padding: 28px 0 48px; }
+      .topbar { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding-bottom: 18px; border-bottom: 1px solid var(--line); }
+      .brand { display: flex; align-items: center; gap: 10px; color: var(--ink); font-size: 17px; font-weight: 750; text-decoration: none; }
+      .mark { display: grid; width: 32px; height: 32px; place-items: center; border-radius: 9px; background: var(--mint); font-size: 24px; font-weight: 500; line-height: 1; }
+      .top-link { color: var(--forest); font-size: 13px; font-weight: 650; text-underline-offset: 3px; }
+      .intro { padding: 42px 0 25px; }
+      .kicker { margin: 0 0 9px; color: var(--forest); font-size: 11px; font-weight: 700; letter-spacing: 1.2px; }
+      h1, h2, p { margin-top: 0; }
+      h1 { max-width: 700px; margin-bottom: 11px; font-size: clamp(30px, 6vw, 44px); line-height: 1.12; letter-spacing: -1.3px; }
+      .lead { max-width: 680px; margin: 0; color: var(--muted); font-size: 16px; line-height: 1.6; }
+      .steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+      .card { padding: 19px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+      .step { display: inline-grid; width: 28px; height: 28px; margin-bottom: 13px; place-items: center; border-radius: 50%; background: var(--aqua); color: var(--ink); font-size: 12px; font-weight: 700; }
+      h2 { margin-bottom: 8px; font-size: 16px; }
+      .card p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.55; }
+      .callout { margin-top: 18px; padding: 20px; background: var(--ice); border: 1px solid var(--line); border-radius: 12px; }
+      .callout h2 { margin-bottom: 8px; }
+      .callout p { margin: 0 0 12px; color: var(--muted); font-size: 13px; line-height: 1.55; }
+      code { padding: 2px 5px; color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 4px; }
+      pre { overflow-x: auto; margin: 12px 0 0; padding: 13px; color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 8px; font-size: 12px; line-height: 1.55; }
+      .links { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
+      .button { display: inline-flex; min-height: 40px; align-items: center; justify-content: center; padding: 0 15px; border: 1px solid var(--forest); border-radius: 8px; color: var(--ink); background: var(--mint); font-size: 13px; font-weight: 650; text-decoration: none; }
+      .button-secondary { background: var(--ice); }
+      .notice { margin: 18px 0 0; color: var(--muted); font-size: 12px; line-height: 1.6; }
+      @media (max-width: 700px) {
+        .steps { grid-template-columns: 1fr; }
+        .intro { padding-top: 32px; }
+        .topbar { align-items: flex-start; }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="page">
+      <header class="topbar">
+        <a class="brand" href="/" aria-label="QueueCare home"><span class="mark" aria-hidden="true">+</span>QueueCare</a>
+        <a class="top-link" href="/">Open staff website</a>
+      </header>
+
+      <section class="intro" aria-labelledby="page-title">
+        <p class="kicker">LIVE PORTFOLIO DEMO</p>
+        <h1 id="page-title">Try a clinic queue from check-in to status update.</h1>
+        <p class="lead">QueueCare keeps the patient check-in and staff queue connected through one API. Use fictional visitor details while exploring the demo.</p>
+      </section>
+
+      <section class="steps" aria-label="Demo steps">
+        <article class="card">
+          <span class="step">1</span>
+          <h2>Connect the staff page</h2>
+          <p>Open the staff website and enter the private <code>STAFF_API_TOKEN</code> from the QueueCare service's Environment page in Render.</p>
+        </article>
+        <article class="card">
+          <span class="step">2</span>
+          <h2>Check in a patient</h2>
+          <p>Start the patient app in Expo Go, enter a fictional name, and choose a service. The app returns a private ticket for that patient.</p>
+        </article>
+        <article class="card">
+          <span class="step">3</span>
+          <h2>Update the queue</h2>
+          <p>Use the staff page to call and update the ticket. The patient app refreshes its ticket status about every 20 seconds.</p>
+        </article>
+      </section>
+
+      <section class="callout" aria-labelledby="mobile-title">
+        <h2 id="mobile-title">Connect the patient app to this live demo</h2>
+        <p>From the <code>QueueCareMobile</code> folder, set the API URL in <code>.env</code>, then start Expo and scan its QR code with Expo Go.</p>
+        <pre>EXPO_PUBLIC_API_URL=https://queuecare-f8de.onrender.com/api
+npx expo start</pre>
+        <div class="links">
+          <a class="button" href="/">Open QueueCare</a>
+          <a class="button button-secondary" href="/health/ready">Check API readiness</a>
+        </div>
+      </section>
+
+      <p class="notice">This free preview can sleep after inactivity, so its first request may take around 50 seconds. Its free database expires after 30 days. Use synthetic data only. Do not enter symptoms, diagnoses, or other medical details.</p>
+    </main>
+  </body>
+</html>
