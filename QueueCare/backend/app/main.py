@@ -17,6 +17,7 @@ from app.database import get_session
 from app.models import QueueEntry
 from app.rate_limit import limit_patient_checkins
 from app.schemas import (
+    PublicAppConfig,
     PatientCheckInResponse,
     PatientTicketRead,
     QueueEntryCreate,
@@ -179,6 +180,15 @@ def estimate_wait(
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
+
+
+@app.get("/api/config", response_model=PublicAppConfig)
+def get_public_config() -> PublicAppConfig:
+    return PublicAppConfig(
+        clinic_id=settings.default_clinic_id,
+        clinic_name=settings.clinic_name,
+        services=settings.service_options,
+    )
 
 
 @app.get("/health/ready")
@@ -344,7 +354,7 @@ def patient_check_in(
     service = entry_data.service.strip()
     if not display_name or not service:
         raise HTTPException(status_code=422, detail="Name and service are required.")
-    if service not in {"General visit", "Follow-up", "Prescription pickup"}:
+    if service not in settings.service_options:
         raise HTTPException(status_code=422, detail="Choose one of the available services.")
 
     day_start, day_end = utc_day_bounds()

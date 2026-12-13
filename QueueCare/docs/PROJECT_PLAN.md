@@ -24,6 +24,7 @@ Help a small clinic reduce uncertainty around walk-in waits. Staff manage one qu
 8. The staff queue shows active waiting, called, and in-service tickets. Pages are bounded to at most 100 entries and support cursor pagination.
 9. Stale waiting and called tickets are marked no-show after the clinic's operating day ends. Unfinished in-service tickets are closed as cancelled.
 10. The clinic operating day uses a configured IANA timezone. The configured clinic defaults to `Asia/Kolkata`.
+11. Both clients load the clinic name, clinic ID, and allowed services from a public configuration endpoint so one installation can be branded without duplicating setup in client source.
 
 ### Quality and security
 
@@ -43,6 +44,7 @@ Help a small clinic reduce uncertainty around walk-in waits. Staff manage one qu
 | --- | --- | --- | --- |
 | GET | `/health` | Confirm the app process is running | Public |
 | GET | `/health/ready` | Confirm PostgreSQL and Redis are reachable | Public |
+| GET | `/api/config` | Read the configured clinic name, ID, and service choices | Public configuration only |
 | GET | `/api/queue` | Read a bounded page of active tickets and a queue summary | Staff token |
 | POST | `/api/queue` | Add a visitor from the staff dashboard | Staff token |
 | PATCH | `/api/queue/{entry_id}` | Advance a ticket status | Staff token |
@@ -59,6 +61,7 @@ Help a small clinic reduce uncertainty around walk-in waits. Staff manage one qu
 - Separate Expo and React Native patient app.
 - Local Compose stack and a Render Blueprint.
 - Production-mode API configuration checks, disabled API schema routes, privacy-oriented response headers, and a single-clinic access boundary.
+- Runtime clinic branding and service configuration shared by the website and patient app.
 - Interface color and accessibility notes based on the NHS design guidance below.
 
 ### Next product steps

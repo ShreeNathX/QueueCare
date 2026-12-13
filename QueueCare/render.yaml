@@ -12,7 +12,7 @@ services:
       - key: APP_ENV
         value: production
       - key: CORS_ORIGINS
-        value: https://queuecare-f8de.onrender.com
+        value: https://your-domain.example
       - key: DATABASE_URL
         fromDatabase:
           name: queuecare-db
@@ -26,6 +26,10 @@ services:
         generateValue: true
       - key: DEFAULT_CLINIC_ID
         value: clinic-main
+      - key: CLINIC_NAME
+        value: QueueCare Clinic
+      - key: AVAILABLE_SERVICES
+        value: General visit,Follow-up,Prescription pickup
       - key: CLINIC_TIMEZONE
         value: Asia/Kolkata
       - key: DB_POOL_SIZE

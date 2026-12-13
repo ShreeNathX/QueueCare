@@ -2,10 +2,12 @@
 
 QueueCare helps a small clinic manage its walk-in line. Staff use the web dashboard. Patients check in from the mobile app and follow their own ticket through the shared API.
 
-## Hosted website
+## Owner preview
 
 - [Open the staff website](https://queuecare-f8de.onrender.com)
 - [Check service readiness](https://queuecare-f8de.onrender.com/health/ready)
+
+This free preview is for evaluation with synthetic records. Hosting and service accounts are not included in the source-code sale.
 
 ## Project folders
 
@@ -34,9 +36,9 @@ Docker Compose starts PostgreSQL, Redis, and one app container. The app serves t
 
 ## Run the patient app
 
-Open a second terminal in the sibling `QueueCareMobile` folder. The app connects to the hosted QueueCare API by default. To override it, copy `.env.example` to `.env` and change `EXPO_PUBLIC_API_URL`.
+Open a second terminal in the sibling `QueueCareMobile` folder. Copy `.env.example` to `.env` and set `EXPO_PUBLIC_API_URL` to the API origin and `/api` path for this installation. The sample leaves it blank so the app cannot send visitors to the hosted preview by mistake.
 
-For local development, use `http://localhost:8000/api` in a simulator on the development computer. For a physical phone, use `http://<computer-lan-address>:8000/api` and keep the phone and computer on the same network.
+For local development, use an address reachable from the device: `http://localhost:8000/api` can work in an iOS simulator, Android emulators may need their host bridge address such as `http://10.0.2.2:8000/api`, and a physical phone needs `http://<computer-lan-address>:8000/api` on the same network. The app reads the clinic name, clinic ID, and service options from the API, so configure those once in `backend/.env`.
 
 Install and start Expo:
 

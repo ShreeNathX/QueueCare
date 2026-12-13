@@ -12,10 +12,8 @@ import {
 } from 'react-native'
 import * as SecureStore from 'expo-secure-store'
 
-const API_BASE = (process.env.EXPO_PUBLIC_API_URL || 'https://queuecare-f8de.onrender.com/api').replace(/\/$/, '')
-const CLINIC_ID = 'clinic-main'
+const API_BASE = (process.env.EXPO_PUBLIC_API_URL || '').replace(/\/$/, '')
 const TOKEN_KEY = 'queuecare.patient.ticket-token'
-const SERVICES = ['General visit', 'Follow-up', 'Prescription pickup']
 
 const STATUS_COPY = {
   waiting: {
@@ -45,6 +43,9 @@ const STATUS_COPY = {
 }
 
 async function requestJson(path, options = {}) {
+  if (!API_BASE) {
+    throw new Error('Set EXPO_PUBLIC_API_URL in the app environment before connecting to a clinic.')
+  }
   const response = await fetch(`${API_BASE}${path}`, options)
   const result = await response.json().catch(() => ({}))
   if (!response.ok) {
@@ -59,7 +60,11 @@ async function requestJson(path, options = {}) {
 function App() {
   const [screen, setScreen] = useState('loading')
   const [name, setName] = useState('')
-  const [service, setService] = useState(SERVICES[0])
+  const [service, setService] = useState('')
+  const [clinicConfig, setClinicConfig] = useState(null)
+  const [configLoading, setConfigLoading] = useState(true)
+  const [configError, setConfigError] = useState('')
+  const [configAttempt, setConfigAttempt] = useState(0)
   const [ticket, setTicket] = useState(null)
   const [ticketToken, setTicketToken] = useState('')
   const [busy, setBusy] = useState(false)
@@ -67,6 +72,25 @@ function App() {
   const [connectionIssue, setConnectionIssue] = useState(false)
   const [error, setError] = useState('')
   const [updatedAt, setUpdatedAt] = useState(null)
+
+  useEffect(() => {
+    let active = true
+    setConfigLoading(true)
+    requestJson('/config')
+      .then((result) => {
+        if (!active) return
+        setClinicConfig(result)
+        setService((current) => result.services.includes(current) ? current : result.services[0])
+        setConfigError('')
+      })
+      .catch((requestError) => {
+        if (active) setConfigError(requestError.message)
+      })
+      .finally(() => {
+        if (active) setConfigLoading(false)
+      })
+    return () => { active = false }
+  }, [configAttempt])
 
   async function refreshTicket(token = ticketToken, quiet = false) {
     if (!token) return
@@ -127,6 +151,10 @@ function App() {
   }, [screen, ticketToken])
 
   async function joinQueue() {
+    if (!clinicConfig || !service) {
+      setError('Clinic services are not available yet. Retry the clinic setup request.')
+      return
+    }
     const cleanName = name.trim()
     if (!cleanName) {
       setError('Enter your name to get a ticket.')
@@ -136,7 +164,7 @@ function App() {
     setBusy(true)
     setError('')
     try {
-      const result = await requestJson(`/patient/check-in?clinic_id=${encodeURIComponent(CLINIC_ID)}`, {
+      const result = await requestJson(`/patient/check-in?clinic_id=${encodeURIComponent(clinicConfig.clinic_id)}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ display_name: cleanName, service }),
@@ -173,7 +201,7 @@ function App() {
     setTicketToken('')
     setTicket(null)
     setName('')
-    setService(SERVICES[0])
+    setService(clinicConfig?.services[0] || '')
     setError('')
     setScreen('checkin')
   }
@@ -192,10 +220,10 @@ function App() {
         </View>
 
         <View style={styles.intro}>
-          <Text style={styles.kicker}>YOUR CLINIC VISIT</Text>
+          <Text style={styles.kicker}>{clinicConfig ? `YOUR VISIT AT ${clinicConfig.clinic_name.toUpperCase()}` : 'YOUR CLINIC VISIT'}</Text>
           <Text style={styles.heading}>{screen === 'ticket' ? 'Your queue ticket' : 'Join the queue'}</Text>
           <Text style={styles.introText}>
-            Check in simply and keep an eye on your place while the clinic helps other visitors.
+            Check in simply and follow your place in {clinicConfig?.clinic_name || 'the clinic'}’s queue.
           </Text>
         </View>
 
@@ -266,6 +294,27 @@ function App() {
               </Pressable>
             )}
           </View>
+        ) : screen === 'checkin' && !clinicConfig ? (
+          <View style={styles.loadingCard}>
+            {configLoading ? (
+              <>
+                <ActivityIndicator color={colors.primaryDark} />
+                <Text style={styles.loadingText}>Loading clinic setup</Text>
+              </>
+            ) : (
+              <>
+                <Text style={styles.loadingText}>Clinic setup is unavailable.</Text>
+                <Text accessibilityRole="alert" style={styles.errorText}>{configError}</Text>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => setConfigAttempt((attempt) => attempt + 1)}
+                  style={({ pressed }) => [styles.secondaryButton, pressed && styles.buttonPressed]}
+                >
+                  <Text style={styles.secondaryButtonText}>Try again</Text>
+                </Pressable>
+              </>
+            )}
+          </View>
         ) : (
           <View style={styles.formCard}>
             <Text style={styles.formTitle}>A few details first</Text>
@@ -283,7 +332,7 @@ function App() {
             />
             <Text style={styles.fieldLabel}>SERVICE</Text>
             <View style={styles.serviceOptions}>
-              {SERVICES.map((option) => (
+              {(clinicConfig?.services || []).map((option) => (
                 <Pressable
                   key={option}
                   accessibilityRole="radio"
@@ -298,7 +347,7 @@ function App() {
             <Pressable
               accessibilityRole="button"
               onPress={joinQueue}
-              disabled={busy}
+              disabled={busy || !service || configLoading}
               style={({ pressed }) => [styles.primaryButton, pressed && styles.buttonPressed, busy && styles.disabledButton]}
             >
               {busy ? <ActivityIndicator color={colors.ink} /> : <Text style={styles.primaryButtonText}>Get my ticket</Text>}

@@ -7,6 +7,12 @@ from pydantic import BaseModel, ConfigDict, Field
 QueueStatus = Literal["waiting", "called", "in_service", "completed", "cancelled", "no_show"]
 
 
+class PublicAppConfig(BaseModel):
+    clinic_id: str
+    clinic_name: str
+    services: list[str]
+
+
 class QueueEntryCreate(BaseModel):
     display_name: str = Field(min_length=1, max_length=80)
     service: str = Field(min_length=1, max_length=80)

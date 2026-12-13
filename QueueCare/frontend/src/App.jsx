@@ -1,8 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 
 const API_BASE = (import.meta.env.VITE_API_URL || '/api').replace(/\/$/, '')
-const CLINIC_ID = 'clinic-main'
-const SERVICES = ['General visit', 'Follow-up', 'Prescription pickup']
 
 const statusLabels = {
   waiting: 'Waiting',
@@ -55,11 +53,15 @@ function App() {
   const [tokenInput, setTokenInput] = useState('')
   const [connected, setConnected] = useState(false)
   const [connectionIssue, setConnectionIssue] = useState(false)
+  const [clinicConfig, setClinicConfig] = useState(null)
+  const [clinicConfigLoading, setClinicConfigLoading] = useState(true)
+  const [clinicConfigError, setClinicConfigError] = useState('')
+  const [configAttempt, setConfigAttempt] = useState(0)
   const [entries, setEntries] = useState([])
   const [nextCursor, setNextCursor] = useState(null)
   const [summary, setSummary] = useState({ waiting_count: 0, in_service_count: 0, average_service_minutes: 10 })
   const [displayName, setDisplayName] = useState('')
-  const [service, setService] = useState('General visit')
+  const [service, setService] = useState('')
   const [searchTerm, setSearchTerm] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
   const [loading, setLoading] = useState(false)
@@ -71,8 +73,9 @@ function App() {
   const loadedPages = useRef(1)
   const requestInFlight = useRef(false)
 
-  async function fetchQueuePage(token, cursor = null) {
-    const params = new URLSearchParams({ clinic_id: CLINIC_ID, limit: '50' })
+  async function fetchQueuePage(token, cursor = null, targetClinicId = clinicConfig?.clinic_id) {
+    if (!targetClinicId) throw new Error('Clinic setup has not loaded yet.')
+    const params = new URLSearchParams({ clinic_id: targetClinicId, limit: '50' })
     if (cursor) params.set('after_id', String(cursor))
     return apiRequest(`/queue?${params.toString()}`, token)
   }
@@ -85,13 +88,13 @@ function App() {
     })
   }
 
-  async function loadQueue(token = staffToken, cursor = null, append = false) {
+  async function loadQueue(token = staffToken, cursor = null, append = false, targetClinicId = clinicConfig?.clinic_id) {
     if (requestInFlight.current) return
     requestInFlight.current = true
     setLoading(true)
     setError('')
     try {
-      const result = await fetchQueuePage(token, cursor)
+      const result = await fetchQueuePage(token, cursor, targetClinicId)
       setEntries((current) => (append ? [...current, ...result.items] : result.items))
       setNextCursor(result.next_cursor)
       loadedPages.current = append ? loadedPages.current + 1 : 1
@@ -113,7 +116,7 @@ function App() {
     }
   }
 
-  async function refreshLoadedPages(token = staffToken) {
+  async function refreshLoadedPages(token = staffToken, targetClinicId = clinicConfig?.clinic_id) {
     if (!token || requestInFlight.current) return
     requestInFlight.current = true
     setLoading(true)
@@ -125,7 +128,7 @@ function App() {
       const entriesToRefresh = []
 
       while (pagesFetched < loadedPages.current) {
-        result = await fetchQueuePage(token, cursor)
+        result = await fetchQueuePage(token, cursor, targetClinicId)
         entriesToRefresh.push(...result.items)
         cursor = result.next_cursor
         pagesFetched += 1
@@ -155,18 +158,42 @@ function App() {
   }
 
   useEffect(() => {
-    const savedToken = sessionStorage.getItem('queuecareStaffToken')
-    if (savedToken) loadQueue(savedToken)
-  }, [])
+    let active = true
+    setClinicConfigLoading(true)
+    apiRequest('/config', '')
+      .then((result) => {
+        if (!active) return
+        setClinicConfig(result)
+        setService((current) => result.services.includes(current) ? current : result.services[0])
+        setClinicConfigError('')
+      })
+      .catch((requestError) => {
+        if (active) setClinicConfigError(`Clinic setup could not be loaded. Check that the API is available. ${requestError.message}`)
+      })
+      .finally(() => {
+        if (active) setClinicConfigLoading(false)
+      })
+    return () => { active = false }
+  }, [configAttempt])
 
   useEffect(() => {
-    if (!connected || !staffToken) return undefined
-    const timer = window.setInterval(() => refreshLoadedPages(staffToken), 20000)
+    if (!clinicConfig) return
+    const savedToken = sessionStorage.getItem('queuecareStaffToken')
+    if (savedToken) loadQueue(savedToken, null, false, clinicConfig.clinic_id)
+  }, [clinicConfig])
+
+  useEffect(() => {
+    if (!connected || !staffToken || !clinicConfig) return undefined
+    const timer = window.setInterval(() => refreshLoadedPages(staffToken, clinicConfig.clinic_id), 20000)
     return () => window.clearInterval(timer)
-  }, [connected, staffToken])
+  }, [connected, staffToken, clinicConfig])
 
   async function handleConnect(event) {
     event.preventDefault()
+    if (!clinicConfig) {
+      setError('Clinic setup is not available yet. Retry the setup request.')
+      return
+    }
     const token = tokenInput.trim()
     if (!token) {
       setError('Enter your staff access token.')
@@ -177,12 +204,16 @@ function App() {
 
   async function handleAddVisitor(event) {
     event.preventDefault()
+    if (!clinicConfig || !service) {
+      setError('Clinic services are not available yet. Retry the setup request.')
+      return
+    }
     setSaving(true)
     setError('')
     setNotice('')
     try {
       const result = await apiRequest(
-        `/queue?clinic_id=${encodeURIComponent(CLINIC_ID)}`,
+        `/queue?clinic_id=${encodeURIComponent(clinicConfig.clinic_id)}`,
         staffToken,
         {
           method: 'POST',
@@ -205,7 +236,7 @@ function App() {
     setActionEntryId(entryId)
     try {
       await apiRequest(
-        `/queue/${entryId}?clinic_id=${encodeURIComponent(CLINIC_ID)}`,
+        `/queue/${entryId}?clinic_id=${encodeURIComponent(clinicConfig.clinic_id)}`,
         staffToken,
         { method: 'PATCH', body: JSON.stringify({ status: nextStatus }) },
       )
@@ -259,7 +290,7 @@ function App() {
         <div>
           <p className="eyebrow">FRONT DESK</p>
           <h1>Queue overview</h1>
-          <p className="subheading">Keep today’s visits moving with a clear view of who is next.</p>
+          <p className="subheading">Manage {clinicConfig?.clinic_name || 'your clinic'}’s walk-in line and see who is next.</p>
         </div>
         {connected && (
           <button className="button button-secondary refresh-button" onClick={() => refreshLoadedPages()} disabled={loading}>
@@ -274,7 +305,7 @@ function App() {
           <div className="card-icon"><BrandMark /></div>
           <div className="connect-copy">
             <h2>Connect your staff account</h2>
-            <p>Enter the staff access token provided by your clinic administrator.</p>
+            <p>Enter the staff access token provided by {clinicConfig?.clinic_name || 'your clinic'}.</p>
           </div>
           <form className="connect-form" onSubmit={handleConnect}>
             <label htmlFor="staff-token">Staff token</label>
@@ -286,9 +317,10 @@ function App() {
                 onChange={(event) => setTokenInput(event.target.value)}
                 placeholder="Enter token"
                 autoComplete="current-password"
+                disabled={clinicConfigLoading || !clinicConfig}
               />
-              <button className="button button-primary" type="submit" disabled={loading}>
-                {loading ? 'Connecting' : 'Connect'}
+              <button className="button button-primary" type="submit" disabled={loading || clinicConfigLoading || !clinicConfig}>
+                {clinicConfigLoading ? 'Loading' : loading ? 'Connecting' : 'Connect'}
               </button>
             </div>
           </form>
@@ -339,9 +371,9 @@ function App() {
                   onChange={(event) => setService(event.target.value)}
                   required
                 >
-                  {SERVICES.map((option) => <option key={option} value={option}>{option}</option>)}
+                  {(clinicConfig?.services || []).map((option) => <option key={option} value={option}>{option}</option>)}
                 </select>
-                <button className="button button-primary add-button" type="submit" disabled={saving}>
+                <button className="button button-primary add-button" type="submit" disabled={saving || !service}>
                   {saving ? 'Adding visitor' : 'Add visitor'}
                 </button>
               </form>
@@ -461,6 +493,14 @@ function App() {
       )}
 
       {error && <div className="error-banner" role="alert">{error}</div>}
+      {clinicConfigError && (
+        <div className="error-banner config-error" role="alert">
+          <span>{clinicConfigError}</span>
+          <button className="config-retry-button" type="button" onClick={() => setConfigAttempt((attempt) => attempt + 1)}>
+            Retry setup
+          </button>
+        </div>
+      )}
       <footer className="footer-note">
         <span>Wait times are estimates. Confirm timing with visitors. Do not record medical details in QueueCare.</span>
       </footer>

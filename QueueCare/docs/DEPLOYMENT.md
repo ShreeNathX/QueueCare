@@ -4,7 +4,7 @@
 
 `render.yaml` defines the QueueCare website and API, Render PostgreSQL, and Render Key Value in Singapore. All three services use the free plan. The mobile app can point to this API with `EXPO_PUBLIC_API_URL=<render-origin>/api`.
 
-The private repository is [ShreeNathX/queuecare](https://github.com/ShreeNathX/queuecare). Its Blueprint file is `QueueCare/render.yaml`.
+Use the buyer's GitHub repository or source checkout when creating a Blueprint. The Blueprint file is `QueueCare/render.yaml`; the original GitHub account is not included in a source-code transfer.
 
 ## Free plan limits
 
@@ -20,12 +20,13 @@ Render documents the current [free service limits](https://render.com/docs/free)
 
 ## Deploy steps
 
-1. In Render, create a Blueprint from the private GitHub repository.
+1. Create a Blueprint from the buyer's repository or source checkout.
 2. Set the Blueprint path to `QueueCare/render.yaml`.
-3. Review the plan for every resource and confirm each says Free before applying the Blueprint.
-4. Wait for `/health/ready` to pass on the web service.
-5. Set `EXPO_PUBLIC_API_URL` in `QueueCareMobile/.env` to the web service's HTTPS origin followed by `/api`.
-6. Start the patient app and use synthetic names and queue entries only.
+3. Replace the `https://your-domain.example` placeholder in `CORS_ORIGINS` with the buyer's actual HTTPS website origin.
+4. Review the plan for every resource and confirm each says Free before applying the Blueprint.
+5. Wait for `/health/ready` to pass on the web service.
+6. Set `EXPO_PUBLIC_API_URL` in `QueueCareMobile/.env` to the buyer's HTTPS web origin followed by `/api`.
+7. Start the patient app and use synthetic names and queue entries only.
 
 The generated staff token is private environment configuration. Save it safely and do not commit it.
 

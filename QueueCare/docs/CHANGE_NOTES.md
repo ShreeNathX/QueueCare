@@ -2,6 +2,13 @@
 
 ## 2026-12-13
 
+### Exclusive source-sale preparation
+
+- Added a buyer handoff guide for the website, API, and patient app, including setup, deployment inputs, release profiles, and scope boundaries for an exclusive transfer.
+- Added a public API configuration endpoint so both clients can read one clinic's name, ID, and service list from the backend.
+- Made patient service choices configurable and validated them against the API's configured list.
+- Changed the mobile app development example to use the buyer's local API instead of sending check-ins to the hosted preview by default.
+
 ### Responsive queue workflow
 
 - Reworked the staff dashboard styling for desktop, tablet, and phone widths, with touch-sized controls and a compact card layout for the queue on narrow screens.
