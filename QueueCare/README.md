@@ -35,9 +35,9 @@ Docker Compose starts PostgreSQL, Redis, and one app container. The app containe
 
 ## Run the patient mobile app
 
-Open a second terminal in the sibling `QueueCareMobile` folder. Copy its `.env.example` to `.env`, then set `EXPO_PUBLIC_API_URL`.
+Open a second terminal in the sibling `QueueCareMobile` folder. The patient app connects to the deployed QueueCare API by default. To override it, copy `.env.example` to `.env` and change `EXPO_PUBLIC_API_URL`.
 
-Use `http://localhost:8000/api` in a simulator on the development computer. For a physical phone, use `http://<computer-lan-address>:8000/api` and keep the phone and computer on the same network. When deployed, use the HTTPS Render URL followed by `/api`.
+For local development, use `http://localhost:8000/api` in a simulator on the development computer. For a physical phone, use `http://<computer-lan-address>:8000/api` and keep the phone and computer on the same network.
 
 Install and start Expo:
 

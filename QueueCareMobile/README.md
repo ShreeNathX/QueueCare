@@ -5,11 +5,11 @@ The patient app uses the same QueueCare API as the staff website. A patient can 
 ## Run with Expo Go
 
 1. Install Node.js 22.13 or newer.
-2. Copy `.env.example` to `.env` and set `EXPO_PUBLIC_API_URL`.
+2. The app connects to the live QueueCare API by default. To override it, copy `.env.example` to `.env` and set `EXPO_PUBLIC_API_URL`.
 3. From this folder, run `npm install` and `npx expo start`.
 4. Scan the QR code with Expo Go on an Android or iPhone device.
 
-For a physical phone on the same Wi-Fi as the development computer, set the API URL to `http://<computer-lan-address>:8000/api`. The API port must be reachable from the phone. For a deployed app, set it to the HTTPS Render API origin followed by `/api`.
+For local development, set the API URL to `http://localhost:8000/api` in a simulator, or `http://<computer-lan-address>:8000/api` on a physical phone on the same Wi-Fi network. The API port must be reachable from the phone.
 
 ## What the app stores
 

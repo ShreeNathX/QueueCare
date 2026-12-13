@@ -25,6 +25,8 @@ docker compose up --build -d
 
 For patient app setup, use the instructions in [`QueueCare/README.md`](QueueCare/README.md).
 
+To run the patient app on a phone, install Expo Go, open `QueueCareMobile`, run `npm install` and `npx expo start`, then scan the QR code. The app connects to the live API by default.
+
 ## Stack
 
 React, FastAPI, PostgreSQL, Redis, Docker Compose, Expo, and React Native.

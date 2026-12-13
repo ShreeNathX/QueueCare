@@ -12,7 +12,7 @@ import {
 } from 'react-native'
 import * as SecureStore from 'expo-secure-store'
 
-const API_BASE = (process.env.EXPO_PUBLIC_API_URL || 'http://localhost:8000/api').replace(/\/$/, '')
+const API_BASE = (process.env.EXPO_PUBLIC_API_URL || 'https://queuecare-f8de.onrender.com/api').replace(/\/$/, '')
 const CLINIC_ID = 'demo-clinic'
 const TOKEN_KEY = 'queuecare.patient.ticket-token'
 const SERVICES = ['General visit', 'Follow-up', 'Prescription pickup']
