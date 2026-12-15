@@ -11,6 +11,26 @@ const statusLabels = {
   no_show: 'No-show',
 }
 
+function countdownView(entry, timers, now) {
+  if (entry.status === 'called') return { label: 'Called now', className: 'is-next' }
+  if (entry.status === 'in_service') return { label: 'With staff', className: '' }
+  if (entry.eta_minutes === null) return { label: 'Not available', className: 'is-unavailable' }
+
+  const timer = timers[entry.id]
+  const deadline = timer?.deadlineAt ?? now + entry.eta_minutes * 60_000
+  const secondsLeft = Math.max(0, Math.ceil((deadline - now) / 1000))
+  if (secondsLeft === 0) return { label: 'Up next', className: 'is-next', secondsLeft }
+
+  const minutes = Math.floor(secondsLeft / 60)
+  const seconds = secondsLeft % 60
+  return {
+    label: `${minutes}:${String(seconds).padStart(2, '0')}`,
+    className: '',
+    secondsLeft,
+    spokenLabel: `About ${minutes} minutes and ${seconds} seconds remaining`,
+  }
+}
+
 async function apiRequest(path, token, options = {}) {
   const response = await fetch(`${API_BASE}${path}`, {
     ...options,
@@ -58,6 +78,8 @@ function App() {
   const [clinicConfigError, setClinicConfigError] = useState('')
   const [configAttempt, setConfigAttempt] = useState(0)
   const [entries, setEntries] = useState([])
+  const [etaTimers, setEtaTimers] = useState({})
+  const [countdownNow, setCountdownNow] = useState(() => Date.now())
   const [nextCursor, setNextCursor] = useState(null)
   const [summary, setSummary] = useState({ waiting_count: 0, in_service_count: 0, average_service_minutes: 10 })
   const [displayName, setDisplayName] = useState('')
@@ -72,6 +94,27 @@ function App() {
   const [lastUpdated, setLastUpdated] = useState(null)
   const loadedPages = useRef(1)
   const requestInFlight = useRef(false)
+
+  function updateEtaTimers(queueEntries) {
+    const now = Date.now()
+    setEtaTimers((previous) => {
+      const next = {}
+      for (const entry of queueEntries) {
+        if (entry.status !== 'waiting' || entry.eta_minutes === null) continue
+        const previousTimer = previous[entry.id]
+        const sameEstimate = previousTimer?.status === entry.status
+          && previousTimer.etaMinutes === entry.eta_minutes
+        next[entry.id] = {
+          status: entry.status,
+          etaMinutes: entry.eta_minutes,
+          deadlineAt: sameEstimate
+            ? previousTimer.deadlineAt
+            : now + entry.eta_minutes * 60_000,
+        }
+      }
+      return next
+    })
+  }
 
   async function fetchQueuePage(token, cursor = null, targetClinicId = clinicConfig?.clinic_id) {
     if (!targetClinicId) throw new Error('Clinic setup has not loaded yet.')
@@ -95,7 +138,9 @@ function App() {
     setError('')
     try {
       const result = await fetchQueuePage(token, cursor, targetClinicId)
-      setEntries((current) => (append ? [...current, ...result.items] : result.items))
+      const refreshedEntries = append ? [...entries, ...result.items] : result.items
+      setEntries(refreshedEntries)
+      updateEtaTimers(refreshedEntries)
       setNextCursor(result.next_cursor)
       loadedPages.current = append ? loadedPages.current + 1 : 1
       updateSummary(result)
@@ -136,6 +181,7 @@ function App() {
       }
 
       setEntries(entriesToRefresh)
+      updateEtaTimers(entriesToRefresh)
       setNextCursor(cursor)
       loadedPages.current = Math.max(1, pagesFetched)
       if (result) updateSummary(result)
@@ -187,6 +233,12 @@ function App() {
     const timer = window.setInterval(() => refreshLoadedPages(staffToken, clinicConfig.clinic_id), 20000)
     return () => window.clearInterval(timer)
   }, [connected, staffToken, clinicConfig])
+
+  useEffect(() => {
+    if (!connected) return undefined
+    const timer = window.setInterval(() => setCountdownNow(Date.now()), 1000)
+    return () => window.clearInterval(timer)
+  }, [connected])
 
   async function handleConnect(event) {
     event.preventDefault()
@@ -445,40 +497,52 @@ function App() {
                     <tr>
                       <th>Ticket</th>
                       <th>Visitor</th>
-                      <th>Wait estimate</th>
+                      <th>Time to turn</th>
                       <th>Status</th>
                       <th><span className="visually-hidden">Actions</span></th>
                     </tr>
                   </thead>
                   <tbody>
-                    {visibleEntries.map((entry) => (
-                      <tr key={entry.id}>
-                        <td data-label="Ticket"><span className="ticket-code">{entry.ticket_code}</span></td>
-                        <td data-label="Visitor">
-                          <span className="visitor-name">{entry.display_name}</span>
-                          <span className="service-name">{entry.service}</span>
-                        </td>
-                        <td data-label="Wait estimate">{entry.eta_minutes === null ? 'Not available' : `${entry.eta_minutes} min`}</td>
-                        <td data-label="Status"><span className={`status-pill status-${entry.status}`}>{statusLabels[entry.status]}</span></td>
-                        <td className="actions-cell" data-label="Actions">
-                          {entry.status === 'waiting' && (
-                            <>
-                              <button className="small-action" disabled={actionEntryId !== null} onClick={() => handleStatusChange(entry.id, 'called')}>Call</button>
-                              <button className="small-action muted-action" disabled={actionEntryId !== null} onClick={() => handleStatusChange(entry.id, 'cancelled')}>Cancel</button>
-                            </>
-                          )}
-                          {entry.status === 'called' && (
-                            <>
-                              <button className="small-action" disabled={actionEntryId !== null} onClick={() => handleStatusChange(entry.id, 'in_service')}>Start</button>
-                              <button className="small-action muted-action" disabled={actionEntryId !== null} onClick={() => handleStatusChange(entry.id, 'no_show')}>No-show</button>
-                            </>
-                          )}
-                          {entry.status === 'in_service' && (
-                            <button className="small-action" disabled={actionEntryId !== null} onClick={() => handleStatusChange(entry.id, 'completed')}>Complete</button>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
+                    {visibleEntries.map((entry) => {
+                      const countdown = countdownView(entry, etaTimers, countdownNow)
+                      return (
+                        <tr key={entry.id}>
+                          <td data-label="Ticket"><span className="ticket-code">{entry.ticket_code}</span></td>
+                          <td data-label="Visitor">
+                            <span className="visitor-name">{entry.display_name}</span>
+                            <span className="service-name">{entry.service}</span>
+                          </td>
+                          <td data-label="Time to turn">
+                            <span
+                              className={`wait-countdown ${countdown.className}`.trim()}
+                              role="timer"
+                              aria-live="off"
+                              aria-label={countdown.spokenLabel || countdown.label}
+                            >
+                              {countdown.label}
+                            </span>
+                          </td>
+                          <td data-label="Status"><span className={`status-pill status-${entry.status}`}>{statusLabels[entry.status]}</span></td>
+                          <td className="actions-cell" data-label="Actions">
+                            {entry.status === 'waiting' && (
+                              <>
+                                <button className="small-action" disabled={actionEntryId !== null} onClick={() => handleStatusChange(entry.id, 'called')}>Call</button>
+                                <button className="small-action muted-action" disabled={actionEntryId !== null} onClick={() => handleStatusChange(entry.id, 'cancelled')}>Cancel</button>
+                              </>
+                            )}
+                            {entry.status === 'called' && (
+                              <>
+                                <button className="small-action" disabled={actionEntryId !== null} onClick={() => handleStatusChange(entry.id, 'in_service')}>Start</button>
+                                <button className="small-action muted-action" disabled={actionEntryId !== null} onClick={() => handleStatusChange(entry.id, 'no_show')}>No-show</button>
+                              </>
+                            )}
+                            {entry.status === 'in_service' && (
+                              <button className="small-action" disabled={actionEntryId !== null} onClick={() => handleStatusChange(entry.id, 'completed')}>Complete</button>
+                            )}
+                          </td>
+                        </tr>
+                      )
+                    })}
                   </tbody>
                 </table>
                 {entries.length === 0 && (
@@ -521,7 +585,7 @@ function App() {
         </div>
       )}
       <footer className="footer-note">
-        <span>Wait times are estimates. Confirm timing with visitors. Do not record medical details in QueueCare.</span>
+        <span>Countdowns are estimates and recalculate when the queue refreshes. Confirm timing with visitors. Do not record medical details in QueueCare.</span>
       </footer>
     </main>
   )

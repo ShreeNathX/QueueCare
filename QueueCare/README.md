@@ -2,6 +2,8 @@
 
 QueueCare helps a small clinic manage its walk-in line. Staff use the web dashboard. Patients check in from the mobile app and follow their own ticket through the shared API.
 
+The staff dashboard shows an estimated countdown for each waiting visitor. It ticks locally each second and recalculates when the queue refreshes; it does not send a patient notification.
+
 ## Owner preview
 
 - [Open the staff website](https://queuecare-f8de.onrender.com)

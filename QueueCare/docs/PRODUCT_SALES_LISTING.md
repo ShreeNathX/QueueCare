@@ -7,6 +7,7 @@ QueueCare is a source-code package for a clinic walk-in queue. Reception staff m
 ### Included
 
 - Responsive React staff website for current queue, visitor check-in, search, status filters, and queue actions.
+- Per-ticket estimated countdowns in the staff queue, refreshed with queue data.
 - Expo and React Native patient app for Android and iOS development, including secure local ticket storage.
 - FastAPI backend with PostgreSQL, Redis-backed check-in limits, private patient tickets, and database migrations.
 - Docker Compose setup, Render deployment blueprint, app icons, environment examples, and buyer setup guide.

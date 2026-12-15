@@ -32,6 +32,7 @@ Help a small clinic reduce uncertainty around walk-in waits. Staff manage one qu
 - Validate patient service choices at the API boundary.
 - Use database transactions for staff status changes.
 - Rate limit patient check-ins through Redis so limits work across API instances.
+- Show staff a per-ticket estimated countdown that ticks locally and re-estimates when the shared queue refreshes. It is a staff dashboard display, not a patient alert.
 - Keep credentials and service tokens out of source control and Docker images.
 - Store minimal visit details. The form must not collect medical history or free-text symptoms.
 - Use HTTPS, individual staff accounts, role-based permissions, audit history, and a privacy review before real clinic use.
@@ -100,7 +101,7 @@ flowchart LR
 
 ## Interface design notes
 
-The web and mobile screens use the reference form's azure (`#F0FFFF`), antique white (`#FAEBD7`), alice blue (`#F0F8FF`), aquamarine (`#7FFFD4`), and mint green (`#28D69C`) colors. Dark green text and outlines keep small labels and controls readable. The design takes usability cues from the [NHS App design system](https://design-system.nhsapp.service.nhs.uk/), which covers web, iOS, and Android, and the [NHS digital service manual colour guidance](https://service-manual.nhs.uk/design-system/styles/colour). Status is shown with text as well as color. The NHS guidance recommends WCAG 2.2 AA contrast ratios of at least 4.5:1 for small text and 3:1 for large text and interface components.
+The website uses a pale blue-gray page and panel palette (`#F4F8F9`, `#E7F0F3`) with the existing green action color (`#28D69C`) and dark green text. Status is shown with text as well as color. The design takes usability cues from the [NHS App design system](https://design-system.nhsapp.service.nhs.uk/), which covers web, iOS, and Android, and the [NHS digital service manual colour guidance](https://service-manual.nhs.uk/design-system/styles/colour). The NHS guidance recommends WCAG 2.2 AA contrast ratios of at least 4.5:1 for small text and 3:1 for large text and interface components.
 
 ## Known limits
 

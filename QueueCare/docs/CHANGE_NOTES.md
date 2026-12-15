@@ -1,5 +1,14 @@
 # QueueCare change notes
 
+## 2026-12-15
+
+### Website countdown and colors
+
+- Replaced the beige dashboard surface with a pale blue-gray palette while keeping the existing green action color.
+- Added a per-ticket countdown to the staff queue. It ticks every second and updates its estimated target when the shared queue refreshes.
+- Locked website dependency versions and changed the container build to use `npm ci` for repeatable installs.
+- Kept patient API routes and the mobile app unchanged. The countdown is staff-facing and does not send messages to patients.
+
 ## 2026-12-13
 
 ### Concurrent queue operations
