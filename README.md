@@ -11,7 +11,7 @@ The staff dashboard supports queue search, status filters, one-tap calling of th
 
 This free preview is for evaluation with synthetic records. Hosting and service accounts are not included in the source-code sale.
 
-Staff access uses a private `STAFF_API_TOKEN` configured in Render. Never publish or share that token.
+On first visit, create the clinic administrator with the one-time `STAFF_API_TOKEN` from the Render service settings. After setup, staff sign in with individual email and password accounts. Administrators can create accounts, assign the Admin or Staff role, disable access, and set a new password. The setup key cannot be used to sign in after the first administrator is created; never publish it.
 
 ## Project folders
 

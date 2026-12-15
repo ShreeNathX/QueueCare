@@ -25,12 +25,14 @@ Render documents the current [free service limits](https://render.com/docs/free)
 3. Replace the `https://your-domain.example` placeholder in `CORS_ORIGINS` with the buyer's actual HTTPS website origin.
 4. Review the plan for every resource and confirm each says Free before applying the Blueprint.
 5. Wait for `/health/ready` to pass on the web service.
-6. Open the deployed website and use synthetic names and queue entries only.
+6. Copy the generated `STAFF_API_TOKEN` from the web service’s private environment settings.
+7. Open the deployed website, create the first administrator with that one-time key, then add individual staff accounts from the Staff access tab.
+8. Use synthetic names and queue entries only.
 
-The generated staff token is private environment configuration. Save it safely and do not commit it.
+The generated setup key is private environment configuration. Use it only for first-administrator setup, then store it safely and do not commit or share it. Normal sign-in uses each staff member’s own email and password.
 
 ## Real clinic use
 
-The hosted free deployment is not a production clinic system. Real clinic use needs durable backups, a database retention plan, monitoring, individual staff accounts, role checks, audit history, privacy and security review, and a measured capacity plan. Those requirements cannot be met by the current free hosting plan. Do not upgrade any service without first checking its price and setting a budget.
+The hosted free deployment is not a production clinic system. Real clinic use needs durable backups, a database retention plan, monitoring, audit history, privacy and security review, and a measured capacity plan. Those requirements cannot be met by the current free hosting plan. Do not upgrade any service without first checking its price and setting a budget.
 
 The current project has not been load-tested or reviewed for clinical, privacy, or security compliance.

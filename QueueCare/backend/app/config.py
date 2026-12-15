@@ -21,6 +21,8 @@ class Settings(BaseSettings):
     web_concurrency: int = Field(default=2, ge=1, le=8)
     checkin_rate_limit: int = Field(default=120, gt=0)
     checkin_rate_window_seconds: int = Field(default=60, gt=0)
+    staff_login_attempt_limit: int = Field(default=5, gt=0)
+    staff_login_window_seconds: int = Field(default=900, gt=0)
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 

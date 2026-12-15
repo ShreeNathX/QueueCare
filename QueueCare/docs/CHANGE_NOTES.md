@@ -17,6 +17,15 @@
 - Updated repository, deployment, project, and sale documentation to describe the website and API only.
 - Renamed the GitHub repository to `QueueCare`.
 
+### Individual access and live queue workflow
+
+- Added a one-time first-administrator setup, individual email and password accounts, Admin and Staff roles, account disable controls, and administrator-managed password resets.
+- Added 12-hour HTTP-only staff sessions, CSRF checks for changes, hashed passwords, protection for the last active administrator, and Redis limits for repeated failed sign-ins.
+- Updated staff accounts and session tables through a new Alembic migration.
+- Changed queue refresh to every five seconds while the tab is visible and on return to the tab; the dashboard explains when it is reconnecting and shows the last successful update.
+- Clarified that an estimate reaching zero is not confirmation that a visitor is next, and show a conflict message when another computer changed a ticket first.
+- Updated setup, deployment, project, and buyer documentation for individual staff accounts and the one-time setup key.
+
 ## 2026-12-13
 
 ### Concurrent queue operations

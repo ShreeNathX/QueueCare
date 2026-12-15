@@ -13,12 +13,12 @@ Help a small clinic reduce uncertainty around walk-in waits. Staff manage one qu
 
 ### Functional
 
-1. Staff connect to the dashboard with a configured staff token.
+1. The first administrator is created using a one-time setup key. Staff then sign in with individual accounts.
 2. Staff can add a visitor and move a ticket through waiting, called, in service, completed, cancelled, and no-show states.
 3. The API accepts patient check-ins from future integrations and returns an unguessable ticket token.
 4. The API stores only the SHA-256 hash of each patient ticket token.
 5. A patient integration can read only its own ticket through an `X-Ticket-Token` header.
-6. The staff website refreshes queue data every 20 seconds.
+6. The staff website refreshes queue data every five seconds while visible and when staff return to the tab.
 7. Wait estimates use queue position and the average duration of the 50 most recent completed visits, with a 10-minute default before history exists.
 8. The staff queue shows active waiting, called, and in-service tickets. Pages are bounded to at most 100 entries and support cursor pagination.
 9. Stale waiting and called tickets are marked no-show after the clinic's operating day ends. Unfinished in-service tickets are closed as cancelled.
@@ -35,6 +35,7 @@ Help a small clinic reduce uncertainty around walk-in waits. Staff manage one qu
 - Keep credentials and service tokens out of source control and Docker images.
 - Store minimal visit details. The form must not collect medical history or free-text symptoms.
 - Use HTTPS, individual staff accounts, role-based permissions, audit history, and a privacy review before real clinic use.
+- Keep session cookies HTTP-only and short lived, protect state-changing requests with CSRF tokens, rate limit failed sign-ins, and preserve at least one active administrator.
 - Set data retention and account recovery rules before entering real patient information.
 - Verify capacity in staging with a representative load test before making performance claims.
 
@@ -45,10 +46,19 @@ Help a small clinic reduce uncertainty around walk-in waits. Staff manage one qu
 | GET | `/health` | Confirm the app process is running | Public |
 | GET | `/health/ready` | Confirm PostgreSQL and Redis are reachable | Public |
 | GET | `/api/config` | Read the configured clinic name, ID, and service choices | Public configuration only |
-| GET | `/api/queue` | Read a bounded page of active tickets and a queue summary | Staff token |
-| POST | `/api/queue` | Add a visitor from the staff dashboard | Staff token |
-| POST | `/api/queue/call-next` | Atomically call the earliest waiting visitor, even when multiple staff desks act at once | Staff token |
-| PATCH | `/api/queue/{entry_id}` | Advance a ticket status | Staff token |
+| GET | `/api/auth/bootstrap-status` | Check whether first-admin setup is needed | Public status only |
+| POST | `/api/auth/bootstrap` | Create the first administrator with the one-time setup key | One-time setup key |
+| POST | `/api/auth/login` | Create an individual staff session | Email and password |
+| GET | `/api/auth/session` | Read the signed-in staff account and CSRF token | Staff session |
+| POST | `/api/auth/logout` | Revoke the current staff session | Staff session and CSRF token |
+| GET | `/api/staff/users` | List staff accounts | Admin session |
+| POST | `/api/staff/users` | Create a staff account | Admin session and CSRF token |
+| PATCH | `/api/staff/users/{user_id}` | Change a staff role or access state | Admin session and CSRF token |
+| POST | `/api/staff/users/{user_id}/password` | Set a staff password and revoke their other sessions | Admin session and CSRF token |
+| GET | `/api/queue` | Read a bounded page of active tickets and a queue summary | Staff session |
+| POST | `/api/queue` | Add a visitor from the staff dashboard | Staff session and CSRF token |
+| POST | `/api/queue/call-next` | Atomically call the earliest waiting visitor, even when multiple staff desks act at once | Staff session and CSRF token |
+| PATCH | `/api/queue/{entry_id}` | Advance a ticket status | Staff session and CSRF token |
 | POST | `/api/patient/check-in` | Create a patient ticket | Public, rate limited |
 | GET | `/api/patient/ticket` | Read one ticket using its private token | Patient token |
 
@@ -57,6 +67,8 @@ Help a small clinic reduce uncertainty around walk-in waits. Staff manage one qu
 ### Built in this workspace
 
 - Staff website in React, served by FastAPI in the Docker app container.
+- First-admin setup and individual Admin/Staff accounts with password management.
+- HTTP-only 12-hour staff sessions, CSRF checks on changes, and Redis-backed failed-login limits.
 - FastAPI API using SQLAlchemy and Alembic.
 - PostgreSQL as the source of truth and Redis for shared check-in limits.
 - Local Compose stack and a Render Blueprint.
@@ -66,9 +78,9 @@ Help a small clinic reduce uncertainty around walk-in waits. Staff manage one qu
 
 ### Next product steps
 
-1. Replace the shared staff token with individual staff accounts and clinic roles.
+1. Add audit history for administrator and queue changes.
 2. Add service duration settings and clinic opening hours.
-3. Add retention jobs and an audit trail for staff changes.
+3. Add retention jobs and account recovery controls.
 4. Add a responsive patient check-in and ticket-status page if self-service is needed.
 5. Test the staff workflow with reception staff before a clinic pilot.
 6. Run accessibility review, load tests, backup restore practice, and security review before production use.
@@ -103,8 +115,9 @@ The website uses a pale blue-gray page and panel palette (`#F4F8F9`, `#E7F0F3`) 
 
 ## Known limits
 
-- The shared staff token is a deployment shortcut. A generated token does not replace individual accounts.
-- The current deployment manifest uses a single configured clinic and timezone. Multi-clinic use needs separate accounts, roles, and verified data access boundaries.
+- The one-time bootstrap key is still stored in service configuration. Keep it private; the API accepts it only until the first administrator exists.
+- Password recovery is administrator managed; there is no email delivery flow.
+- The current deployment manifest uses a single configured clinic and timezone. Multi-clinic use needs separate account memberships and verified data access boundaries.
 - Wait estimates are approximate and may change while a patient is waiting.
 - There is no patient-facing check-in or ticket-status page in this repository. Patient API routes are available for future integrations.
 - The 100-user and 300 ms targets are not verified.

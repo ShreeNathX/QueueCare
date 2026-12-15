@@ -31,13 +31,17 @@ To stop the local services:
 docker compose down
 ```
 
-The database data remains in a Docker volume after stopping. Set a private `STAFF_API_TOKEN` in `backend/.env` before using the staff dashboard. A fresh checkout can copy `backend/.env.example` and set a local token.
+The database data remains in a Docker volume after stopping. Set a private `STAFF_API_TOKEN` in `backend/.env` before opening the dashboard. A fresh checkout can copy `backend/.env.example` and replace the sample value with a private local setup key.
 
 Docker Compose starts PostgreSQL, Redis, and one app container. The app serves the React website and FastAPI API from the same origin. Database changes are applied with Alembic when the app starts.
 
 ## Staff access
 
-The staff dashboard uses the `STAFF_API_TOKEN` configured for the service. Keep it private. Production mode requires at least 32 characters. This build still uses a shared staff token. A clinic rollout needs individual staff accounts and roles, an audit trail, retention controls, and a privacy and security review.
+On first visit, create the clinic administrator with the one-time `STAFF_API_TOKEN` configured for the service. In Render, find it under the QueueCare web service’s environment settings. The key must stay private and is only accepted until the first administrator is created. Use a password of at least 12 characters.
+
+After setup, staff sign in with individual email and password accounts. Administrators can add staff, assign Admin or Staff roles, disable access, and set a new password. Staff accounts receive a 12-hour browser session. Password reset is handled by an administrator; this project does not send password reset email.
+
+The dashboard refreshes every five seconds while its tab is visible and refreshes when staff return to it. Concurrent `Call next` requests claim different waiting visitors in PostgreSQL. If another computer changes a ticket first, QueueCare reports the conflict and refreshes the queue. The app still needs audit history, retention controls, and privacy, security, accessibility, backup, and load reviews before a real clinic rollout.
 
 ## Deployment
 

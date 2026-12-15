@@ -5,18 +5,27 @@ from datetime import datetime, time, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, status
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Response, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from redis.asyncio import Redis
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 
 from app.config import settings
 from app.database import get_session
-from app.models import QueueEntry
-from app.rate_limit import limit_patient_checkins
+from app.models import AccountState, QueueEntry, StaffSession, StaffUser
+from app.rate_limit import (
+    check_staff_login_limit,
+    clear_staff_login_failures,
+    limit_patient_checkins,
+    record_failed_staff_login,
+)
 from app.schemas import (
+    AdminBootstrap,
+    BootstrapStatus,
     PublicAppConfig,
     PatientCheckInResponse,
     PatientTicketRead,
@@ -24,8 +33,23 @@ from app.schemas import (
     QueueEntryRead,
     QueueResponse,
     QueueStatusUpdate,
+    StaffLogin,
+    StaffPasswordUpdate,
+    StaffSessionRead,
+    StaffUserCreate,
+    StaffUserRead,
+    StaffUserUpdate,
 )
-from app.security import require_staff_token
+from app.security import (
+    clear_staff_cookie,
+    create_staff_session,
+    hash_password,
+    require_admin,
+    require_bootstrap_token,
+    require_csrf_token,
+    require_staff_session,
+    verify_password,
+)
 from app.tenancy import require_configured_clinic_id
 
 
@@ -43,7 +67,7 @@ async def lifespan(application: FastAPI):
 is_production = settings.app_env == "production"
 app = FastAPI(
     title="QueueCare API",
-    version="0.2.0",
+    version="0.3.0",
     lifespan=lifespan,
     docs_url=None if is_production else "/docs",
     redoc_url=None if is_production else "/redoc",
@@ -54,7 +78,7 @@ app.add_middleware(
     allow_origins=settings.allowed_origins,
     allow_credentials=False,
     allow_methods=["GET", "POST", "PATCH"],
-    allow_headers=["Content-Type", "X-Staff-Token", "X-Ticket-Token"],
+    allow_headers=["Content-Type", "X-Staff-Token", "X-CSRF-Token", "X-Ticket-Token"],
 )
 
 
@@ -198,7 +222,216 @@ async def readiness(request: Request, session: Session = Depends(get_session)) -
     return {"status": "ready", "database": "ok", "cache": "ok"}
 
 
-@app.get("/api/queue", response_model=QueueResponse, dependencies=[Depends(require_staff_token)])
+def lock_account_state(session: Session) -> AccountState:
+    account_state = session.scalar(
+        select(AccountState).where(AccountState.id == 1).with_for_update()
+    )
+    if account_state is None:
+        raise HTTPException(status_code=503, detail="Account setup is unavailable. Retry after the service restarts.")
+    return account_state
+
+
+def staff_session_response(user: StaffUser, csrf_token: str) -> StaffSessionRead:
+    return StaffSessionRead(user=user, csrf_token=csrf_token)
+
+
+DUMMY_PASSWORD_HASH = hash_password("QueueCare invalid sign-in timing value")
+
+
+@app.get("/api/auth/bootstrap-status", response_model=BootstrapStatus)
+def get_bootstrap_status(session: Session = Depends(get_session)) -> BootstrapStatus:
+    account_state = session.get(AccountState, 1)
+    if account_state is None:
+        raise HTTPException(status_code=503, detail="Account setup is unavailable. Retry after the service restarts.")
+    return BootstrapStatus(required=not account_state.admin_created)
+
+
+@app.post(
+    "/api/auth/bootstrap",
+    response_model=StaffSessionRead,
+    status_code=status.HTTP_201_CREATED,
+)
+def bootstrap_administrator(
+    admin_data: AdminBootstrap,
+    response: Response,
+    _authorized: None = Depends(require_bootstrap_token),
+    session: Session = Depends(get_session),
+) -> StaffSessionRead:
+    account_state = lock_account_state(session)
+    if account_state.admin_created:
+        raise HTTPException(status_code=409, detail="Administrator setup has already been completed.")
+
+    administrator = StaffUser(
+        email=admin_data.email,
+        full_name=admin_data.full_name,
+        password_hash=hash_password(admin_data.password),
+        role="admin",
+        is_active=True,
+    )
+    account_state.admin_created = True
+    session.add(administrator)
+    try:
+        session.commit()
+    except IntegrityError as error:
+        session.rollback()
+        raise HTTPException(status_code=409, detail="An account with this email already exists.") from error
+
+    csrf_token = create_staff_session(session, administrator, response)
+    return staff_session_response(administrator, csrf_token)
+
+
+@app.post("/api/auth/login", response_model=StaffSessionRead)
+async def login_staff(
+    login_data: StaffLogin,
+    request: Request,
+    response: Response,
+    session: Session = Depends(get_session),
+) -> StaffSessionRead:
+    rate_key = await check_staff_login_limit(request, login_data.email)
+    staff_user = session.scalar(select(StaffUser).where(StaffUser.email == login_data.email))
+    password_hash = staff_user.password_hash if staff_user is not None else DUMMY_PASSWORD_HASH
+    password_matches = await run_in_threadpool(verify_password, login_data.password, password_hash)
+    if not password_matches or staff_user is None or not staff_user.is_active:
+        await record_failed_staff_login(request, rate_key)
+        raise HTTPException(status_code=401, detail="Email or password is incorrect.")
+
+    await clear_staff_login_failures(request, rate_key)
+    csrf_token = create_staff_session(session, staff_user, response)
+    return staff_session_response(staff_user, csrf_token)
+
+
+@app.get("/api/auth/session", response_model=StaffSessionRead)
+def get_staff_session(
+    request: Request,
+    staff_user: StaffUser = Depends(require_staff_session),
+) -> StaffSessionRead:
+    return staff_session_response(staff_user, request.state.staff_session.csrf_token)
+
+
+@app.post("/api/auth/logout", dependencies=[Depends(require_csrf_token)])
+def logout_staff(
+    request: Request,
+    response: Response,
+    session: Session = Depends(get_session),
+) -> dict[str, str]:
+    session.execute(
+        delete(StaffSession).where(StaffSession.id == request.state.staff_session.id)
+    )
+    session.commit()
+    clear_staff_cookie(response)
+    return {"status": "signed out"}
+
+
+@app.get(
+    "/api/staff/users",
+    response_model=list[StaffUserRead],
+    dependencies=[Depends(require_admin)],
+)
+def list_staff_users(session: Session = Depends(get_session)) -> list[StaffUser]:
+    return list(session.scalars(select(StaffUser).order_by(StaffUser.role, StaffUser.full_name)).all())
+
+
+@app.post(
+    "/api/staff/users",
+    response_model=StaffUserRead,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_admin), Depends(require_csrf_token)],
+)
+def create_staff_user(
+    user_data: StaffUserCreate,
+    session: Session = Depends(get_session),
+) -> StaffUser:
+    lock_account_state(session)
+    staff_user = StaffUser(
+        email=user_data.email,
+        full_name=user_data.full_name,
+        password_hash=hash_password(user_data.password),
+        role=user_data.role,
+        is_active=True,
+    )
+    session.add(staff_user)
+    try:
+        session.commit()
+    except IntegrityError as error:
+        session.rollback()
+        raise HTTPException(status_code=409, detail="An account with this email already exists.") from error
+    session.refresh(staff_user)
+    return staff_user
+
+
+@app.patch(
+    "/api/staff/users/{user_id}",
+    response_model=StaffUserRead,
+    dependencies=[Depends(require_admin), Depends(require_csrf_token)],
+)
+def update_staff_user(
+    user_id: int,
+    user_data: StaffUserUpdate,
+    current_admin: StaffUser = Depends(require_admin),
+    session: Session = Depends(get_session),
+) -> StaffUser:
+    changes = user_data.model_dump(exclude_unset=True)
+    if not changes:
+        raise HTTPException(status_code=422, detail="Choose an account change first.")
+
+    lock_account_state(session)
+    staff_user = session.scalar(select(StaffUser).where(StaffUser.id == user_id).with_for_update())
+    if staff_user is None:
+        raise HTTPException(status_code=404, detail="Staff account was not found.")
+    if staff_user.id == current_admin.id and (
+        changes.get("is_active") is False
+        or (changes.get("role") is not None and changes["role"] != staff_user.role)
+    ):
+        raise HTTPException(status_code=409, detail="Ask another administrator to change your own access.")
+
+    removes_active_admin = staff_user.role == "admin" and staff_user.is_active and (
+        changes.get("is_active") is False or changes.get("role") == "staff"
+    )
+    if removes_active_admin:
+        active_admins = session.scalar(
+            select(func.count()).select_from(StaffUser).where(
+                StaffUser.role == "admin", StaffUser.is_active.is_(True)
+            )
+        )
+        if active_admins <= 1:
+            raise HTTPException(status_code=409, detail="QueueCare needs at least one active administrator.")
+
+    for field, value in changes.items():
+        setattr(staff_user, field, value)
+    if changes.get("is_active") is False:
+        session.execute(delete(StaffSession).where(StaffSession.user_id == staff_user.id))
+    session.commit()
+    session.refresh(staff_user)
+    return staff_user
+
+
+@app.post(
+    "/api/staff/users/{user_id}/password",
+    dependencies=[Depends(require_admin), Depends(require_csrf_token)],
+)
+def reset_staff_password(
+    user_id: int,
+    password_data: StaffPasswordUpdate,
+    request: Request,
+    current_admin: StaffUser = Depends(require_admin),
+    session: Session = Depends(get_session),
+) -> dict[str, str]:
+    lock_account_state(session)
+    staff_user = session.scalar(select(StaffUser).where(StaffUser.id == user_id).with_for_update())
+    if staff_user is None:
+        raise HTTPException(status_code=404, detail="Staff account was not found.")
+
+    staff_user.password_hash = hash_password(password_data.password)
+    current_session_id = request.state.staff_session.id if staff_user.id == current_admin.id else None
+    sessions_to_clear = delete(StaffSession).where(StaffSession.user_id == staff_user.id)
+    if current_session_id is not None:
+        sessions_to_clear = sessions_to_clear.where(StaffSession.id != current_session_id)
+    session.execute(sessions_to_clear)
+    session.commit()
+    return {"status": "password updated"}
+
+
+@app.get("/api/queue", response_model=QueueResponse, dependencies=[Depends(require_staff_session)])
 def get_queue(
     clinic_id: str = Depends(require_configured_clinic_id),
     limit: int = Query(default=50, ge=1, le=100),
@@ -257,7 +490,7 @@ def get_queue(
     "/api/queue",
     response_model=QueueEntryRead,
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(require_staff_token)],
+    dependencies=[Depends(require_csrf_token)],
 )
 def create_queue_entry(
     entry_data: QueueEntryCreate,
@@ -268,6 +501,8 @@ def create_queue_entry(
     service = entry_data.service.strip()
     if not display_name or not service:
         raise HTTPException(status_code=422, detail="Name and service are required.")
+    if service not in settings.service_options:
+        raise HTTPException(status_code=422, detail="Choose one of the clinic's available services.")
 
     entry = QueueEntry(clinic_id=clinic_id, display_name=display_name, service=service, status="waiting")
     session.add(entry)
@@ -287,7 +522,7 @@ def create_queue_entry(
 @app.patch(
     "/api/queue/{entry_id}",
     response_model=QueueEntryRead,
-    dependencies=[Depends(require_staff_token)],
+    dependencies=[Depends(require_csrf_token)],
 )
 def update_queue_status(
     entry_id: int,
@@ -342,7 +577,7 @@ def update_queue_status(
 @app.post(
     "/api/queue/call-next",
     response_model=QueueEntryRead,
-    dependencies=[Depends(require_staff_token)],
+    dependencies=[Depends(require_csrf_token)],
 )
 def call_next_waiting_entry(
     clinic_id: str = Depends(require_configured_clinic_id),
