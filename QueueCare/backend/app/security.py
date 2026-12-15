@@ -57,6 +57,7 @@ def create_staff_session(
     now = datetime.now(timezone.utc)
     expires_at = now + SESSION_DURATION
     session.execute(delete(StaffSession).where(StaffSession.expires_at <= now))
+    # Store only a digest server-side; the raw session token is sent in the HTTP-only cookie.
     session.add(
         StaffSession(
             user_id=staff_user.id,

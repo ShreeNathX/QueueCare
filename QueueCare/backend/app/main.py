@@ -106,6 +106,7 @@ def utc_day_bounds() -> tuple[datetime, datetime]:
 
 
 def expire_stale_entries(session: Session, clinic_id: str, day_start: datetime) -> None:
+    # Close unfinished visits at the clinic's local day boundary before serving today's queue.
     no_shows = session.execute(
         update(QueueEntry)
         .where(
@@ -147,6 +148,7 @@ def current_status_counts(
 
 
 def waiting_position_subquery(clinic_id: str, day_start: datetime, day_end: datetime):
+    # Use the database ID to make positions deterministic when check-ins share a timestamp.
     return (
         select(
             QueueEntry.id.label("entry_id"),
@@ -223,6 +225,7 @@ async def readiness(request: Request, session: Session = Depends(get_session)) -
 
 
 def lock_account_state(session: Session) -> AccountState:
+    # Serialize bootstrap and account changes so simultaneous requests cannot bypass access rules.
     account_state = session.scalar(
         select(AccountState).where(AccountState.id == 1).with_for_update()
     )
@@ -235,6 +238,7 @@ def staff_session_response(user: StaffUser, csrf_token: str) -> StaffSessionRead
     return StaffSessionRead(user=user, csrf_token=csrf_token)
 
 
+# Check unknown emails against a real hash so login timing reveals less about existing accounts.
 DUMMY_PASSWORD_HASH = hash_password("QueueCare invalid sign-in timing value")
 
 
@@ -585,6 +589,7 @@ def call_next_waiting_entry(
 ) -> QueueEntryRead:
     day_start, day_end = utc_day_bounds()
     expire_stale_entries(session, clinic_id, day_start)
+    # SKIP LOCKED lets concurrent desks claim different patients without waiting on each other.
     entry = session.scalar(
         select(QueueEntry)
         .where(

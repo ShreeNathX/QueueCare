@@ -34,15 +34,14 @@ function countdownView(entry, timers, now) {
 }
 
 async function apiRequest(path, options = {}) {
-  const { method = 'GET', body, csrfToken, bootstrapToken, headers: extraHeaders = {}, signal } = options
-  const headers = { ...extraHeaders }
+  const { method = 'GET', body, csrfToken, bootstrapToken } = options
+  const headers = {}
   if (body !== undefined) headers['Content-Type'] = 'application/json'
   if (csrfToken) headers['X-CSRF-Token'] = csrfToken
   if (bootstrapToken) headers['X-Staff-Token'] = bootstrapToken
 
   const controller = new AbortController()
   const timeoutId = window.setTimeout(() => controller.abort(), 12_000)
-  if (signal) signal.addEventListener('abort', () => controller.abort(), { once: true })
   let response
   try {
     response = await fetch(`${API_BASE}${path}`, {
@@ -147,6 +146,7 @@ function App() {
         const previousTimer = previous[entry.id]
         const sameEstimate = previousTimer?.status === entry.status
           && previousTimer.etaMinutes === entry.eta_minutes
+        // Keep the countdown moving across polls instead of restarting it every five seconds.
         next[entry.id] = {
           status: entry.status,
           etaMinutes: entry.eta_minutes,
@@ -269,6 +269,7 @@ function App() {
   useEffect(() => {
     if (!authUser || !clinicConfig) return undefined
     refreshQueue()
+    // Pause polling in background tabs and refresh immediately when staff return or reconnect.
     const timer = window.setInterval(() => {
       if (document.visibilityState === 'visible') refreshQueue({ quiet: true })
     }, REFRESH_INTERVAL_MS)
