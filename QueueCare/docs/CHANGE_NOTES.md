@@ -8,7 +8,14 @@
 - Added a per-ticket countdown to the staff queue. It ticks every second and updates its estimated target when the shared queue refreshes.
 - Locked website dependency versions and changed the container build to use `npm ci` for repeatable installs.
 - Removed a Docker copy step for an empty, untracked `public` directory that blocked the hosted build.
-- Kept patient API routes and the mobile app unchanged. The countdown is staff-facing and does not send messages to patients.
+- Kept patient API routes unchanged. The countdown is staff-facing and does not send messages to patients.
+
+### Website-only repository
+
+- Removed the Expo and React Native patient app source from the repository.
+- Kept patient check-in and private-ticket API endpoints for future integrations, and clarified that no patient-facing screen is included.
+- Updated repository, deployment, project, and sale documentation to describe the website and API only.
+- Renamed the GitHub repository to `QueueCare`.
 
 ## 2026-12-13
 

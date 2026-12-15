@@ -1,28 +1,27 @@
 # QueueCare source-code package
 
-## Clinic walk-in queue website and patient mobile app
+## Clinic walk-in queue website and API
 
-QueueCare is a source-code package for a clinic walk-in queue. Reception staff manage visitors in a responsive website. Patients check in with a mobile app and follow a private ticket while the shared API updates wait estimates and visit status.
+QueueCare is a source-code package for a clinic walk-in queue. Reception staff manage visitors in a responsive website. Its API also includes rate-limited patient check-in and private-ticket routes for future client integrations; this package does not include a patient-facing mobile app or check-in page.
 
 ### Included
 
 - Responsive React staff website for current queue, visitor check-in, search, status filters, and queue actions.
 - Per-ticket estimated countdowns in the staff queue, refreshed with queue data.
-- Expo and React Native patient app for Android and iOS development, including secure local ticket storage.
 - FastAPI backend with PostgreSQL, Redis-backed check-in limits, private patient tickets, and database migrations.
-- Docker Compose setup, Render deployment blueprint, app icons, environment examples, and buyer setup guide.
+- Docker Compose setup, Render deployment blueprint, environment examples, and buyer setup guide.
 
 ### Technology
 
-React, FastAPI, PostgreSQL, Redis, Docker, Expo, and React Native.
+React, FastAPI, PostgreSQL, Redis, and Docker.
 
 ### Buyer setup
 
-The buyer configures the clinic name, single-clinic ID, services, timezone, staff credential, database, and cache. The source includes Android EAS build profiles. The buyer supplies the Expo account, app signing credentials, app-store accounts, hosting, and domain.
+The buyer configures the clinic name, single-clinic ID, services, timezone, staff credential, database, and cache. The buyer supplies hosting and a domain. A separate patient-facing client would need to be built against the included patient API routes.
 
 ### Current scope
 
-This is a single-clinic product prototype. Staff access uses one shared token. The project does not include individual staff accounts, roles, audit history, retention jobs, appointments, push notifications, or a completed clinic security and privacy review. The included free Render preview is for synthetic data only. Do not advertise it as ready for real patient records or regulatory compliance.
+This is a single-clinic product prototype. Staff access uses one shared token. There is no patient-facing check-in or ticket-status interface, and the project does not include individual staff accounts, roles, audit history, retention jobs, appointments, or a completed clinic security and privacy review. The included free Render preview is for synthetic data only. Do not advertise it as ready for real patient records or regulatory compliance.
 
 ### Exclusive transfer
 

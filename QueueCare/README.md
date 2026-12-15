@@ -1,6 +1,6 @@
 # QueueCare
 
-QueueCare helps a small clinic manage its walk-in line. Staff use the web dashboard. Patients check in from the mobile app and follow their own ticket through the shared API.
+QueueCare is a responsive website and API for a small clinic's walk-in queue. Staff add visitors, call the next person, update visit status, and track estimated waits from the web dashboard. Patient check-in and private-ticket API routes remain available for future integrations, but this repository does not include a patient-facing app or check-in page.
 
 The staff dashboard shows an estimated countdown for each waiting visitor. It ticks locally each second and recalculates when the queue refreshes; it does not send a patient notification.
 
@@ -14,7 +14,6 @@ This free preview is for evaluation with synthetic records. Hosting and service 
 ## Project folders
 
 - `QueueCare/` contains the FastAPI backend, staff website, Docker setup, and project notes.
-- `QueueCareMobile/` beside this folder contains the Expo and React Native patient app.
 
 ## Run the website and API
 
@@ -35,21 +34,6 @@ docker compose down
 The database data remains in a Docker volume after stopping. Set a private `STAFF_API_TOKEN` in `backend/.env` before using the staff dashboard. A fresh checkout can copy `backend/.env.example` and set a local token.
 
 Docker Compose starts PostgreSQL, Redis, and one app container. The app serves the React website and FastAPI API from the same origin. Database changes are applied with Alembic when the app starts.
-
-## Run the patient app
-
-Open a second terminal in the sibling `QueueCareMobile` folder. Copy `.env.example` to `.env` and set `EXPO_PUBLIC_API_URL` to the API origin and `/api` path for this installation. The sample leaves it blank so the app cannot send visitors to the hosted preview by mistake.
-
-For local development, use an address reachable from the device: `http://localhost:8000/api` can work in an iOS simulator, Android emulators may need their host bridge address such as `http://10.0.2.2:8000/api`, and a physical phone needs `http://<computer-lan-address>:8000/api` on the same network. The app reads the clinic name, clinic ID, and service options from the API, so configure those once in `backend/.env`.
-
-Install and start Expo:
-
-```powershell
-npm install
-npx expo start
-```
-
-Scan the QR code with Expo Go. The website and patient app refresh queue data every 20 seconds. A patient access token is stored using Expo SecureStore on the phone; the API stores only its hash.
 
 ## Staff access
 

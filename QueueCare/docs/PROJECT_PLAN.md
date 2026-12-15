@@ -2,13 +2,12 @@
 
 ## Product goal
 
-Help a small clinic reduce uncertainty around walk-in waits. Staff manage one queue on the web. Patients use a phone app to check in and see their own ticket status.
+Help a small clinic reduce uncertainty around walk-in waits. Staff manage one queue on the web. The responsive staff website is the only user interface included in this repository.
 
 ## Users and main journeys
 
-- A patient enters a name, chooses a service, joins the queue, and receives a private ticket.
 - Reception staff see all tickets for the clinic, call the next patient, and update status.
-- A patient sees status changes on their ticket without access to other visitors' names.
+- Future patient-facing integrations can use the API to check in and read a private ticket without access to other visitors' names.
 
 ## First release requirements
 
@@ -16,15 +15,15 @@ Help a small clinic reduce uncertainty around walk-in waits. Staff manage one qu
 
 1. Staff connect to the dashboard with a configured staff token.
 2. Staff can add a visitor and move a ticket through waiting, called, in service, completed, cancelled, and no-show states.
-3. Patients can check in from the mobile app and receive an unguessable access token.
-4. The patient app stores that token with Expo SecureStore. The API stores only its SHA-256 hash.
-5. Patients can read only their own ticket through an `X-Ticket-Token` header.
-6. Both apps refresh from the same API every 20 seconds.
+3. The API accepts patient check-ins from future integrations and returns an unguessable ticket token.
+4. The API stores only the SHA-256 hash of each patient ticket token.
+5. A patient integration can read only its own ticket through an `X-Ticket-Token` header.
+6. The staff website refreshes queue data every 20 seconds.
 7. Wait estimates use queue position and the average duration of the 50 most recent completed visits, with a 10-minute default before history exists.
 8. The staff queue shows active waiting, called, and in-service tickets. Pages are bounded to at most 100 entries and support cursor pagination.
 9. Stale waiting and called tickets are marked no-show after the clinic's operating day ends. Unfinished in-service tickets are closed as cancelled.
 10. The clinic operating day uses a configured IANA timezone. The configured clinic defaults to `Asia/Kolkata`.
-11. Both clients load the clinic name, clinic ID, and allowed services from a public configuration endpoint so one installation can be branded without duplicating setup in client source.
+11. The website and future API integrations can load the clinic name, clinic ID, and allowed services from a public configuration endpoint.
 
 ### Quality and security
 
@@ -60,10 +59,9 @@ Help a small clinic reduce uncertainty around walk-in waits. Staff manage one qu
 - Staff website in React, served by FastAPI in the Docker app container.
 - FastAPI API using SQLAlchemy and Alembic.
 - PostgreSQL as the source of truth and Redis for shared check-in limits.
-- Separate Expo and React Native patient app.
 - Local Compose stack and a Render Blueprint.
 - Production-mode API configuration checks, disabled API schema routes, privacy-oriented response headers, and a single-clinic access boundary.
-- Runtime clinic branding and service configuration shared by the website and patient app.
+- Runtime clinic branding and service configuration exposed to the website and API integrations.
 - Interface color and accessibility notes based on the NHS design guidance below.
 
 ### Next product steps
@@ -71,8 +69,8 @@ Help a small clinic reduce uncertainty around walk-in waits. Staff manage one qu
 1. Replace the shared staff token with individual staff accounts and clinic roles.
 2. Add service duration settings and clinic opening hours.
 3. Add retention jobs and an audit trail for staff changes.
-4. Add patient appointment booking, reminders, and push notification preferences.
-5. Test the flow with reception staff and patients before a clinic pilot.
+4. Add a responsive patient check-in and ticket-status page if self-service is needed.
+5. Test the staff workflow with reception staff before a clinic pilot.
 6. Run accessibility review, load tests, backup restore practice, and security review before production use.
 
 ## Capacity and scale design
@@ -91,7 +89,7 @@ The next scale steps are:
 
 ```mermaid
 flowchart LR
-    Patient[Patient mobile app] --> API[FastAPI app and React staff site]
+    FuturePatient[Future patient integration] -. optional API .-> API[FastAPI app and React staff site]
     Staff[Staff browser] --> API
     API --> DB[(PostgreSQL)]
     API --> Redis[(Redis rate limits)]
@@ -108,6 +106,6 @@ The website uses a pale blue-gray page and panel palette (`#F4F8F9`, `#E7F0F3`) 
 - The shared staff token is a deployment shortcut. A generated token does not replace individual accounts.
 - The current deployment manifest uses a single configured clinic and timezone. Multi-clinic use needs separate accounts, roles, and verified data access boundaries.
 - Wait estimates are approximate and may change while a patient is waiting.
-- The patient app uses polling, not push notifications or a real-time socket.
+- There is no patient-facing check-in or ticket-status page in this repository. Patient API routes are available for future integrations.
 - The 100-user and 300 ms targets are not verified.
 - The Render Blueprint uses free resources. Free web instances sleep, free Key Value loses data on restart, and free PostgreSQL expires after 30 days without managed backups. Do not use this deployment for clinic records.
